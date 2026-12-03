@@ -1568,6 +1568,41 @@
                     </div>
                 </div>
 
+                <!-- FITUR COPY-PASTE DARI EXCEL -->
+                <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-3 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-extrabold text-amber-950 flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-excel text-emerald-700"></i> Paste Orderan dari Excel / Teks
+                        </span>
+                        <button type="button" @click="showPastePOBox = !showPastePOBox" class="px-3 py-1 rounded-xl font-bold text-[11px] bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 transition">
+                            <span x-text="showPastePOBox ? 'Tutup Kotak Paste' : 'Buka Kotak Paste Excel'"></span>
+                        </button>
+                    </div>
+                    <div x-show="showPastePOBox" x-transition class="space-y-2 pt-1">
+                        <p class="text-[11px] text-slate-600">
+                            Salin (<b>Ctrl+C</b>) 2 kolom dari Excel berisi <b>Nama Produk / SKU</b> dan <b>Qty</b> (contoh: <code>Sambal Samuda Original Base [Tab] 15</code> atau <code>Ayam Boiler Potong Dada - 20</code>), lalu tempel (<b>Ctrl+V</b>) di bawah ini:
+                        </p>
+                        <textarea x-model="poPasteRawText"
+                                  @paste="setTimeout(() => parsePastedPOExcel(), 50)"
+                                  rows="4"
+                                  placeholder="Tempel hasil copy dari Excel di sini...&#10;Contoh:&#10;Sambal Samuda Original Base	15&#10;Ayam Boiler Potong Dada	25&#10;Cabai Rawit Merah Segar	10"
+                                  class="w-full border border-amber-300 rounded-xl p-2.5 bg-white font-mono text-xs focus:ring-2 focus:ring-amber-500 outline-none"></textarea>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-[11px] text-slate-500" x-show="poPasteUnmatched.length > 0">
+                                <i class="fa-solid fa-triangle-exclamation text-rose-600 mr-1"></i>
+                                Tidak cocok (<span x-text="poPasteUnmatched.length"></span>): <b class="text-rose-700" x-text="poPasteUnmatched.join(', ')"></b>
+                            </span>
+                            <span class="text-[11px] text-slate-400" x-show="poPasteUnmatched.length === 0">Otomatis mengenali Tab Excel, koma, titik koma, atau tanda strip.</span>
+                            <div class="flex items-center gap-2 ml-auto">
+                                <button type="button" x-show="poPasteRawText" @click="poPasteRawText = ''; poPasteUnmatched = []" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl font-bold">Bersihkan</button>
+                                <button type="button" @click="parsePastedPOExcel()" class="px-4 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-extrabold shadow">
+                                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Masukkan ke Daftar PO
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="space-y-2.5">
                     <div class="flex justify-between items-center">
                         <label class="font-bold text-slate-800">Daftar Produk yang Dipesan:</label>
@@ -1576,29 +1611,37 @@
                     <template x-for="(rowItem, idx) in newPO.items" :key="idx">
                         <div class="flex items-center gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200 relative">
                             <div class="flex-1 relative" @click.outside="rowItem.dropdownOpen = false">
-                                <input type="text" x-model="rowItem.searchText" @focus="rowItem.dropdownOpen = true" @input="rowItem.dropdownOpen = true; if (rowItem.itemId && getItemName(rowItem.itemId) !== rowItem.searchText) rowItem.itemId = ''" placeholder="Ketik nama produk..." class="w-full border border-slate-300 rounded-xl p-2 bg-white font-bold">
-                                <div x-show="rowItem.dropdownOpen" class="absolute left-0 right-0 mt-1 bg-white border border-slate-300 rounded-xl shadow-xl z-40 max-h-44 overflow-y-auto divide-y">
+                                <input type="text" x-model="rowItem.searchText" @paste="handleDirectPOPaste($event, idx)" @focus="rowItem.dropdownOpen = true" @input="rowItem.dropdownOpen = true; if (rowItem.itemId && getItemName(rowItem.itemId) !== rowItem.searchText) rowItem.itemId = ''" placeholder="Ketik nama produk atau paste dari Excel..." class="w-full border border-slate-300 rounded-xl p-2 bg-white font-bold">
+                                <div x-show="rowItem.dropdownOpen" class="absolute left-0 right-0 mt-1 bg-white border border-slate-300 rounded-xl shadow-xl z-40 max-h-48 overflow-y-auto divide-y divide-slate-100">
                                     <template x-for="inv in searchInventoryForPO(rowItem.searchText)" :key="inv.id">
                                         <button type="button" @click="selectPOItemFromSearch(rowItem, inv)" class="w-full text-left px-3 py-2 hover:bg-red-50 flex justify-between items-center">
-                                            <span class="font-bold text-slate-800" x-text="inv.name"></span>
-                                            <span class="text-[10px] font-mono text-slate-500" x-text="'Stok CK: ' + inv.stock + ' ' + inv.unit"></span>
+                                            <div>
+                                                <span class="font-bold text-slate-900 block" x-text="inv.name"></span>
+                                                <span class="text-[10px] text-slate-500" x-text="inv.category + (getLastProductionInfo(inv.id)?.date ? (' • Prod: ' + formatDate(getLastProductionInfo(inv.id).date)) : '')"></span>
+                                            </div>
+                                            <span class="text-[10px] font-mono bg-slate-100 px-2 py-0.5 rounded" x-text="'Stok CK: ' + inv.stock + ' ' + inv.unit"></span>
                                         </button>
                                     </template>
                                 </div>
                             </div>
-                            <input type="number" min="1" x-model.number="rowItem.qty" placeholder="Qty" class="w-20 border border-slate-300 rounded-xl p-2 text-center font-extrabold bg-white">
-                            <span class="text-slate-500 font-semibold w-10" x-text="rowItem.itemId ? getItemUnit(rowItem.itemId) : ''"></span>
-                            <button type="button" @click="removeItemFromPOForm(idx)" class="text-rose-600 p-2 font-bold"><i class="fa-solid fa-trash"></i></button>
+                            <input type="number" min="1" x-model.number="rowItem.qty" placeholder="Qty" class="w-24 border border-slate-300 rounded-xl p-2 text-center font-extrabold bg-white">
+                            <span class="text-slate-500 font-semibold w-10 text-center" x-text="rowItem.itemId ? getItemUnit(rowItem.itemId) : '-'"></span>
+                            <button type="button" @click="removeItemFromPOForm(idx)" class="text-rose-600 hover:bg-rose-50 p-2 rounded-xl font-bold"><i class="fa-solid fa-trash"></i></button>
                         </div>
                     </template>
-                    <button type="button" @click="addItemToPOForm()" class="w-full py-2.5 bg-red-50 hover:bg-red-100 text-red-700 border border-dashed border-red-300 rounded-2xl font-extrabold transition flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-plus"></i> Tambah Baris Item
-                    </button>
+                    <div class="pt-1 flex justify-end">
+                        <button type="button" @click="addItemToPOForm()" class="w-full sm:w-auto px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-plus"></i> Tambah Baris Item
+                        </button>
+                    </div>
                 </div>
             </div>
-            <div class="bg-slate-50 px-6 py-4 border-t flex justify-end gap-3">
-                <button @click="showCreatePOModal = false" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-bold">Batal</button>
-                <button @click="submitNewPO()" :disabled="isSubmittingPO" class="px-5 py-2.5 bg-red-700 hover:bg-red-800 text-white rounded-xl font-bold shadow">Kirim Purchase Order</button>
+            <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
+                <button @click="showCreatePOModal = false" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-bold hover:bg-slate-300">Batal</button>
+                <button @click="submitNewPO()" :disabled="isSubmittingPO" class="px-5 py-2.5 bg-red-700 hover:bg-red-800 text-white rounded-xl font-extrabold shadow flex items-center gap-2">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span x-text="editingRestoPOId ? 'Simpan Perubahan PO' : 'Kirim Purchase Order'"></span>
+                </button>
             </div>
         </div>
     </div>
@@ -1606,10 +1649,10 @@
     <!-- ================= MODAL PROSES PO & TERBITKAN SURAT JALAN (CENTRAL KITCHEN) ================= -->
     <div x-show="showProcessPOModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print" x-cloak>
         <div class="bg-white rounded-3xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-200">
-            <div class="bg-gradient-to-r from-red-800 to-slate-900 text-white px-6 py-4 flex justify-between items-center">
+            <div class="bg-gradient-to-r from-amber-700 to-slate-900 text-white px-6 py-4 flex justify-between items-center">
                 <div>
                     <h3 class="font-bold text-base"><i class="fa-solid fa-truck-fast mr-2"></i> Proses PO &amp; Terbitkan Surat Jalan</h3>
-                    <p class="text-[11px] text-amber-200" x-show="activePOForProcess" x-text="'No. PO: ' + (activePOForProcess?.id || '') + ' • Tujuan: ' + getOutletName(activePOForProcess?.outletId)"></p>
+                    <p class="text-[11px] text-amber-200" x-show="activePOForProcess" x-text="'PO: ' + (activePOForProcess?.id || '') + ' • ' + getOutletName(activePOForProcess?.outletId)"></p>
                 </div>
                 <button @click="showProcessPOModal = false" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold">&times;</button>
             </div>
@@ -2479,6 +2522,9 @@
                 showCreatePOModal: false,
                 editingRestoPOId: '',
                 isSubmittingPO: false,
+                showPastePOBox: true,
+                poPasteRawText: '',
+                poPasteUnmatched: [],
                 newPO: { targetDate: getTomorrowDateStr(), notes: '', items: [] },
 
                 showProcessPOModal: false,
@@ -3304,6 +3350,9 @@
                 // ================= PO & SURAT JALAN =================
                 openCreatePOModal() {
                     this.editingRestoPOId = '';
+                    this.showPastePOBox = true;
+                    this.poPasteRawText = '';
+                    this.poPasteUnmatched = [];
                     this.newPO = {
                         targetDate: getTomorrowDateStr(),
                         notes: '',
@@ -3314,6 +3363,9 @@
 
                 openEditRestoPOModal(po) {
                     this.editingRestoPOId = po.id;
+                    this.showPastePOBox = false;
+                    this.poPasteRawText = '';
+                    this.poPasteUnmatched = [];
                     const minDate = getTomorrowDateStr();
                     const currentTarget = po.targetDate && po.targetDate >= minDate ? po.targetDate : minDate;
                     this.newPO = {
@@ -3327,6 +3379,176 @@
                         }))
                     };
                     this.showCreatePOModal = true;
+                },
+
+                findBestInventoryMatch(rawQuery) {
+                    const rawLower = String(rawQuery || '').toLowerCase().trim();
+                    const clean = rawLower.replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+                    if (!clean) return null;
+                    const invList = this.uniqueInventory;
+
+                    // 1. Cek kecocokan persis SKU, ID, atau Nama
+                    let exact = invList.find(it =>
+                        (it.sku || '').toLowerCase().trim() === rawLower ||
+                        (it.id || '').toLowerCase().trim() === rawLower ||
+                        (it.name || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim() === clean
+                    );
+                    if (exact) return exact;
+
+                    // 2. Cek substring (nama produk mengandung teks atau teks mengandung nama produk)
+                    let sub = invList.find(it => {
+                        const n = (it.name || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+                        return n.includes(clean) || (n.length >= 4 && clean.includes(n));
+                    });
+                    if (sub) return sub;
+
+                    // 3. Cek kecocokan token kata kunci terbanyak
+                    const tokens = clean.split(' ').filter(t => t.length >= 2);
+                    if (tokens.length === 0) return null;
+                    let bestItem = null;
+                    let bestScore = 0;
+                    for (const it of invList) {
+                        const hay = `${it.name || ''} ${it.sku || ''}`.toLowerCase();
+                        let matchedTokens = 0;
+                        for (const tk of tokens) {
+                            if (hay.includes(tk)) matchedTokens++;
+                        }
+                        const score = matchedTokens / tokens.length;
+                        if (matchedTokens >= 1 && score >= 0.6 && score > bestScore) {
+                            bestScore = score;
+                            bestItem = it;
+                        }
+                    }
+                    return bestItem;
+                },
+
+                handleDirectPOPaste(event, rowIndex) {
+                    const pasted = (event.clipboardData || window.clipboardData)?.getData('text') || '';
+                    if (!pasted) return;
+                    // Jika teks mengandung baris baru atau tab Excel, langsung proses otomatis
+                    if (pasted.includes('\n') || pasted.includes('\t')) {
+                        event.preventDefault();
+                        this.showPastePOBox = true;
+                        this.poPasteRawText = pasted;
+                        this.parsePastedPOExcel();
+                    }
+                },
+
+                parsePastedPOExcel() {
+                    const raw = (this.poPasteRawText || '').trim();
+                    if (!raw) {
+                        this.showToast('Tempel data dari Excel terlebih dahulu.');
+                        return;
+                    }
+                    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                    const unmatched = [];
+                    const parsedRows = [];
+
+                    for (const line of lines) {
+                        let namePart = '';
+                        let qtyPart = '';
+
+                        if (line.includes('\t')) {
+                            const cols = line.split('\t').map(c => c.trim()).filter(c => c !== '');
+                            if (cols.length >= 2) {
+                                // Deteksi kolom mana yang angka (mendukung format [Nama | Qty] maupun [No | Nama | Qty])
+                                const lastColNum = Number(cols[cols.length - 1].replace(/,/g, '.').replace(/[^0-9.]/g, ''));
+                                if (!isNaN(lastColNum) && lastColNum > 0) {
+                                    qtyPart = String(lastColNum);
+                                    namePart = cols.length >= 3 && /^\d+$/.test(cols[0]) ? cols[1] : cols[0];
+                                } else {
+                                    namePart = cols[0];
+                                }
+                            } else {
+                                namePart = cols[0] || '';
+                            }
+                        } else if (/[;:|]/.test(line)) {
+                            const cols = line.split(/[;:|]/).map(c => c.trim()).filter(Boolean);
+                            namePart = cols[0] || '';
+                            qtyPart = cols[1] || '';
+                        } else {
+                            // Pola teks bebas: "Ayam Boiler Potong Dada 15" atau "Ayam Boiler - 15 kg"
+                            const matchEndNum = line.match(/^(.*?)[\s\-=,]+(\d+(?:[.,]\d+)?)\s*(?:kg|pcs|box|dus|pack|jerigen|karung|ekor|unit)?$/i);
+                            if (matchEndNum) {
+                                namePart = matchEndNum[1].trim();
+                                qtyPart = matchEndNum[2].replace(',', '.');
+                            } else {
+                                namePart = line;
+                            }
+                        }
+
+                        // Lewati baris header Excel seperti "Nama Produk | Qty"
+                        if (/^(nama|produk|item|barang|sku)$/i.test(namePart) && /^(qty|jumlah|order|total)$/i.test(qtyPart)) {
+                            continue;
+                        }
+
+                        const qtyVal = Math.max(1, Math.round(Number(qtyPart) || 0));
+                        const finalQty = Number(qtyPart) > 0 ? qtyVal : '';
+
+                        // Deteksi khusus "Sayur Asem" dengan keterangan "kuah dan sayur" / "sayur dan kuah"
+                        const fullLineLower = line.toLowerCase();
+                        if (fullLineLower.includes('sayur asem') && /\b(kuah\s*(?:dan|&|\+|\/)\s*sayur|sayur\s*(?:dan|&|\+|\/)\s*kuah)\b/.test(fullLineLower)) {
+                            const sayurAsemItems = this.uniqueInventory.filter(it => (it.name || '').toLowerCase().includes('sayur asem'));
+                            const sayurItem = sayurAsemItems.find(it => (it.name || '').toLowerCase().includes('sayur') && !(it.name || '').toLowerCase().includes('kuah'))
+                                || sayurAsemItems.find(it => /\(\s*sayur\s*\)/i.test(it.name || ''));
+                            const kuahItem = sayurAsemItems.find(it => (it.name || '').toLowerCase().includes('kuah'));
+
+                            if (sayurItem && kuahItem && sayurItem.id !== kuahItem.id) {
+                                parsedRows.push({
+                                    itemId: sayurItem.id,
+                                    searchText: sayurItem.name,
+                                    qty: finalQty,
+                                    dropdownOpen: false
+                                });
+                                parsedRows.push({
+                                    itemId: kuahItem.id,
+                                    searchText: kuahItem.name,
+                                    qty: finalQty,
+                                    dropdownOpen: false
+                                });
+                                continue;
+                            }
+                        }
+
+                        const matchedItem = this.findBestInventoryMatch(namePart);
+
+                        if (matchedItem) {
+                            parsedRows.push({
+                                itemId: matchedItem.id,
+                                searchText: matchedItem.name,
+                                qty: finalQty,
+                                dropdownOpen: false
+                            });
+                        } else if (namePart) {
+                            unmatched.push(line);
+                        }
+                    }
+
+                    this.poPasteUnmatched = unmatched;
+
+                    if (parsedRows.length === 0) {
+                        this.showToast('Tidak ada nama produk yang cocok dengan katalog SKU. Periksa penulisan atau pilih manual.');
+                        return;
+                    }
+
+                    // Gabungkan dengan item yang sudah terisi sebelumnya (buang baris kosong)
+                    const existingFilled = (this.newPO.items || []).filter(r => r.itemId);
+                    const combined = [...existingFilled];
+
+                    for (const pr of parsedRows) {
+                        const existingIdx = combined.findIndex(x => x.itemId === pr.itemId);
+                        if (existingIdx >= 0 && pr.qty !== '') {
+                            combined[existingIdx].qty = Number(combined[existingIdx].qty || 0) + Number(pr.qty);
+                        } else {
+                            combined.push(pr);
+                        }
+                    }
+
+                    this.newPO.items = combined;
+                    if (unmatched.length === 0) {
+                        this.poPasteRawText = '';
+                    }
+                    this.showToast(`${parsedRows.length} item dari Excel berhasil dimasukkan ke daftar PO${unmatched.length > 0 ? ' (' + unmatched.length + ' baris tidak cocok)' : ''}.`);
                 },
 
                 addItemToPOForm() {
@@ -3580,7 +3802,8 @@
                     this.activeSJForReceive = sj;
                     this.receiveReceiverName = '';
                     this.receiveDiscrepancyNotes = '';
-                    this.receiveItemsForm = (sj.items || []).map(it => ({
+                    this.receiveItemsForm = (sj.items || []).map((it, idx) => ({
+                        rowIdx: idx,
                         itemId: it.itemId,
                         qtyShipped: Number(it.qtyShipped),
                         qtyReceived: Number(it.qtyShipped),
@@ -3600,8 +3823,8 @@
                         const sj = this.activeSJForReceive;
                         const hasDiff = this.receiveItemsForm.some(it => Number(it.qtyReceived) !== Number(it.qtyShipped));
                         const finalStatus = hasDiff ? 'DISCREPANCY' : 'DELIVERED';
-                        const updatedItems = (sj.items || []).map(orig => {
-                            const found = this.receiveItemsForm.find(r => r.itemId === orig.itemId);
+                        const updatedItems = (sj.items || []).map((orig, idx) => {
+                            const found = this.receiveItemsForm.find(r => r.rowIdx === idx) || this.receiveItemsForm.find(r => r.itemId === orig.itemId);
                             return {
                                 ...orig,
                                 qtyReceived: found ? Number(found.qtyReceived) : Number(orig.qtyShipped)
@@ -4284,7 +4507,17 @@
 
                 async saveAdminEditedPO() {
                     if (!this.adminEditingPO) return;
-                    const updated = { ...this.adminEditingPO };
+                    const mergedMap = new Map();
+                    for (const row of (this.adminEditingPO.items || [])) {
+                        if (!row.itemId || Number(row.qty) <= 0) continue;
+                        mergedMap.set(row.itemId, (mergedMap.get(row.itemId) || 0) + Number(row.qty));
+                    }
+                    const cleanItems = Array.from(mergedMap.entries()).map(([itemId, qty]) => ({ itemId, qty }));
+                    if (cleanItems.length === 0) {
+                        this.showToast('PO harus memiliki minimal 1 item yang valid.');
+                        return;
+                    }
+                    const updated = { ...this.adminEditingPO, items: cleanItems };
                     this.pos = this.pos.map(p => p.id === updated.id ? updated : p);
                     await this.persistDoc('pos', updated.id, updated);
                     this.showAdminEditPOModal = false;
@@ -4307,9 +4540,9 @@
                 async saveAdminEditedSJ() {
                     if (!this.adminEditingSJ) return;
                     const updated = { ...this.adminEditingSJ };
-                    this.deliveryNotes = this.deliveryNotes.map(s => s.id === updated.id ? updated : s);
+                    this.deliveryNotes = (this.deliveryNotes || []).map(s => s.id === updated.id ? updated : s);
                     await this.persistDoc('deliveryNotes', updated.id, updated);
-                    if (updated.poId) {
+                    if (updated.poId && Array.isArray(this.pos)) {
                         const relPO = this.pos.find(p => p.id === updated.poId);
                         if (relPO) {
                             const newPOStatus = updated.status === 'IN_TRANSIT' ? 'SHIPPED' : 'COMPLETED';
