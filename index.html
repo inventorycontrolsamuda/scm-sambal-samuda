@@ -1876,6 +1876,9 @@
                         </div>
                     </div>
                 </div>
+                <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                    <i class="fa-solid fa-circle-info mr-1"></i> Konversi standar: <b>1 ekor</b> menghasilkan <b>2 potong Dada</b> dan <b>2 potong Paha</b>.
+                </p>
             </div>
             <div class="bg-slate-50 p-4 border-t flex justify-end gap-2">
                 <button @click="showPoultryProductionModal = false" class="px-4 py-2 bg-slate-200 rounded-xl font-bold">Batal</button>
@@ -2554,11 +2557,11 @@
                     species: 'broiler',
                     totalWhole: 20,
                     batchNo: '',
-                    dadaGood: 10,
+                    dadaGood: 40,
                     dadaSample: 0,
                     dadaReject: 0,
                     dadaNotes: '',
-                    pahaGood: 10,
+                    pahaGood: 40,
                     pahaSample: 0,
                     pahaReject: 0,
                     pahaNotes: ''
@@ -3653,6 +3656,10 @@
                 },
 
                 openProcessPOModal(po) {
+                    if (!po || !Array.isArray(po.items)) {
+                        this.showToast('Data Purchase Order tidak ditemukan atau sudah diproses.');
+                        return;
+                    }
                     this.activePOForProcess = po;
                     this.dispatchForm = {
                         courierType: 'Internal Driver (Samuda Fleet)',
@@ -4073,10 +4080,9 @@
 
                 autoSplitPoultryHalves() {
                     const total = Math.max(0, Number(this.poultrySplitForm.totalWhole || 0));
-                    const half1 = Math.ceil(total / 2);
-                    const half2 = Math.floor(total / 2);
-                    this.poultrySplitForm.dadaGood = half1;
-                    this.poultrySplitForm.pahaGood = half2;
+                    const partsPerSide = total * 2;
+                    this.poultrySplitForm.dadaGood = partsPerSide;
+                    this.poultrySplitForm.pahaGood = partsPerSide;
                 },
 
                 openPoultryProductionModal() {
@@ -4084,11 +4090,11 @@
                         species: 'broiler',
                         totalWhole: 20,
                         batchNo: 'PROD-UNG-' + getLocalDateStr().replace(/-/g, '') + '-' + Math.floor(100 + Math.random() * 900),
-                        dadaGood: 10,
+                        dadaGood: 40,
                         dadaSample: 0,
                         dadaReject: 0,
                         dadaNotes: '',
-                        pahaGood: 10,
+                        pahaGood: 40,
                         pahaSample: 0,
                         pahaReject: 0,
                         pahaNotes: ''
@@ -4256,11 +4262,14 @@
                         driverName: '-',
                         plateOrResi: 'Non-Stok Gudang',
                         status: 'DELIVERED',
-                        items: (this.sampleLogs || []).map(s => ({
-                            itemId: s.itemName,
-                            qtyShipped: s.qty,
-                            note: `${s.batchNo} - ${s.notes || ''}`
-                        }))
+                        items: (this.sampleLogs || []).map(s => {
+                            const matchedInv = this.uniqueInventory.find(i => i.name === s.itemName);
+                            return {
+                                itemId: matchedInv ? matchedInv.id : s.itemName,
+                                qtyShipped: s.qty,
+                                note: `${s.batchNo} - ${s.notes || ''}`
+                            };
+                        })
                     };
                     this.showPrintSJModal = true;
                 },
@@ -4495,6 +4504,12 @@
                     }
                     this.openConfirm('Hapus Cabang Outlet', `Hapus cabang "${out.name}"?`, async () => {
                         this.outlets = this.outlets.filter(o => o.id !== out.id);
+                        if (this.selectedOutletId === out.id) {
+                            this.selectedOutletId = this.outlets[0]?.id || '';
+                        }
+                        if (this.loginOutletId === out.id) {
+                            this.loginOutletId = this.outlets[0]?.id || '';
+                        }
                         await this.removeDoc('outlets', out.id);
                         this.showToast('Cabang outlet dihapus.');
                     });
