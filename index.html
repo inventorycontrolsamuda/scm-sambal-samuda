@@ -2055,6 +2055,15 @@
                             <div><span class="text-[10px] block">Sampel</span><input type="number" min="0" x-model.number="poultrySplitForm.dadaSample" class="w-full border rounded-lg p-1.5 text-center font-bold"></div>
                             <div><span class="text-[10px] block">Reject</span><input type="number" min="0" x-model.number="poultrySplitForm.dadaReject" class="w-full border rounded-lg p-1.5 text-center font-bold"></div>
                         </div>
+                        <div x-show="Number(poultrySplitForm.dadaReject) > 0" class="pt-1">
+                            <label class="block text-[10px] font-bold text-rose-700 mb-1">Tujuan SKU Reject Dada (Tersedia):</label>
+                            <select x-model="poultrySplitForm.dadaRejectSkuId" class="w-full border border-rose-300 rounded-lg p-1.5 bg-white text-[11px] font-bold text-slate-800">
+                                <option value="">-- Pilih SKU Reject yang Tersedia --</option>
+                                <template x-for="rSku in availableRejectSkus" :key="rSku.id">
+                                    <option :value="rSku.id" x-text="rSku.name + ' (Stok: ' + formatQty(rSku.stock) + ' ' + rSku.unit + ')'"></option>
+                                </template>
+                            </select>
+                        </div>
                     </div>
                     <div class="p-3 bg-slate-50 rounded-2xl border space-y-2">
                         <p class="font-extrabold text-slate-900" x-text="getPoultryPartLabel('paha')"></p>
@@ -2063,25 +2072,37 @@
                             <div><span class="text-[10px] block">Sampel</span><input type="number" min="0" x-model.number="poultrySplitForm.pahaSample" class="w-full border rounded-lg p-1.5 text-center font-bold"></div>
                             <div><span class="text-[10px] block">Reject</span><input type="number" min="0" x-model.number="poultrySplitForm.pahaReject" class="w-full border rounded-lg p-1.5 text-center font-bold"></div>
                         </div>
+                        <div x-show="Number(poultrySplitForm.pahaReject) > 0" class="pt-1">
+                            <label class="block text-[10px] font-bold text-rose-700 mb-1">Tujuan SKU Reject Paha (Tersedia):</label>
+                            <select x-model="poultrySplitForm.pahaRejectSkuId" class="w-full border border-rose-300 rounded-lg p-1.5 bg-white text-[11px] font-bold text-slate-800">
+                                <option value="">-- Pilih SKU Reject yang Tersedia --</option>
+                                <template x-for="rSku in availableRejectSkus" :key="rSku.id">
+                                    <option :value="rSku.id" x-text="rSku.name + ' (Stok: ' + formatQty(rSku.stock) + ' ' + rSku.unit + ')'"></option>
+                                </template>
+                            </select>
+                        </div>
                     </div>
                 </div>
-                <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                    <i class="fa-solid fa-circle-info mr-1"></i> Konversi standar: <b>1 ekor</b> menghasilkan <b>2 potong Dada</b> dan <b>2 potong Paha</b>.
-                </p>
+                <div class="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 space-y-1">
+                    <p><i class="fa-solid fa-circle-info mr-1"></i> Konversi standar: <b>1 ekor</b> menghasilkan <b>2 potong Dada</b> dan <b>2 potong Paha</b>.</p>
+                    <p>• <b>Layak</b> masuk ke SKU utama (<span class="font-bold" x-text="getPoultryPartLabel('dada')"></span> &amp; <span class="font-bold" x-text="getPoultryPartLabel('paha')"></span>).</p>
+                    <p>• <b>Reject</b> langsung ditambahkan ke <b>SKU Reject yang sudah tersedia</b> di katalog (tidak membuat SKU baru).</p>
+                    <p>• <b>Sampel QC</b> hanya dicatat di laporan sampel (<b>tidak</b> menambah/memotong stok).</p>
+                </div>
             </div>
             <div class="bg-slate-50 p-4 border-t flex justify-end gap-2">
-                <button @click="showPoultryProductionModal = false" class="px-4 py-2 bg-slate-200 rounded-xl font-bold">Batal</button>
-                <button @click="submitPoultrySplitProduction()" class="px-4 py-2 bg-amber-600 text-white rounded-xl font-bold">Simpan Produksi Unggas</button>
+                <button type="button" @click="showPoultryProductionModal = false" class="px-4 py-2 bg-slate-200 rounded-xl font-bold">Batal</button>
+                <button type="button" @click="submitPoultrySplitProduction()" class="px-4 py-2 bg-amber-600 text-white rounded-xl font-bold">Simpan Produksi Unggas</button>
             </div>
         </div>
     </div>
 
     <!-- Modal Tindak Lanjut Selisih SJ -->
-    <div x-show="showResolveDiscrepancyModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print" x-cloak>
+    <div x-show="showResolveDiscrepancyModal" @click.self="showResolveDiscrepancyModal = false" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print" x-cloak>
         <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
             <div class="bg-rose-800 text-white p-4 flex justify-between items-center">
                 <h3 class="font-bold text-base"><i class="fa-solid fa-clipboard-check mr-2"></i> Penyelesaian Selisih Surat Jalan</h3>
-                <button @click="showResolveDiscrepancyModal = false" class="text-white text-lg font-bold">&times;</button>
+                <button type="button" @click="showResolveDiscrepancyModal = false" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-lg font-bold">&times;</button>
             </div>
             <div class="p-6 space-y-3 text-xs">
                 <div>
@@ -2094,24 +2115,24 @@
                 </div>
             </div>
             <div class="bg-slate-50 p-4 border-t flex justify-end gap-2">
-                <button @click="showResolveDiscrepancyModal = false" class="px-4 py-2 bg-slate-200 rounded-xl font-bold">Batal</button>
-                <button @click="submitResolveDiscrepancy()" class="px-4 py-2 bg-rose-700 text-white rounded-xl font-bold">Simpan Penyelesaian</button>
+                <button type="button" @click="showResolveDiscrepancyModal = false" class="px-4 py-2 bg-slate-200 rounded-xl font-bold">Batal</button>
+                <button type="button" @click="submitResolveDiscrepancy()" class="px-4 py-2 bg-rose-700 text-white rounded-xl font-bold">Simpan Penyelesaian</button>
             </div>
         </div>
     </div>
 
     <!-- Modal Konfirmasi Penerimaan Barang (Admin Resto - Dengan Otomatis Retur Selisih ke CK) -->
-    <div x-show="showReceiveModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print" x-cloak>
-        <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200">
-            <div class="bg-gradient-to-r from-emerald-700 to-emerald-900 text-white px-6 py-4 flex justify-between items-center">
+    <div x-show="showReceiveModal" @click.self="showReceiveModal = false" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print" x-cloak>
+        <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="bg-gradient-to-r from-emerald-700 to-emerald-900 text-white px-6 py-4 flex justify-between items-center shrink-0">
                 <div>
                     <h3 class="font-bold text-base"><i class="fa-solid fa-box-open mr-2"></i> Konfirmasi Penerimaan Barang Outlet</h3>
                     <p class="text-[11px] text-emerald-100" x-show="activeSJForReceive" x-text="'Surat Jalan: ' + (activeSJForReceive?.id || '') + ' • Ref PO: ' + (activeSJForReceive?.poId || '')"></p>
                 </div>
-                <button @click="showReceiveModal = false" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold transition">&times;</button>
+                <button type="button" @click="showReceiveModal = false" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold transition">&times;</button>
             </div>
             <template x-if="activeSJForReceive">
-                <div class="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
+                <div class="p-6 space-y-4 overflow-y-auto flex-1 overscroll-contain text-xs">
                     <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2">
                         <i class="fa-solid fa-rotate-left text-amber-600 mt-0.5"></i>
                         <p>Jika jumlah fisik yang diterima di outlet <b>lebih kecil</b> dari jumlah kirim Surat Jalan, selisihnya akan <b>otomatis dikembalikan ke stok gudang Central Kitchen</b> dan tercatat di Kartu Stok.</p>
@@ -2166,9 +2187,9 @@
                     </div>
                 </div>
             </template>
-            <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
-                <button @click="showReceiveModal = false" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-bold hover:bg-slate-300 transition">Batal</button>
-                <button @click="confirmGoodsReceipt()" :disabled="isSavingReceipt" class="px-5 py-2.5 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 shadow flex items-center gap-2 transition disabled:opacity-50">
+            <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex justify-end gap-3 shrink-0">
+                <button type="button" @click="showReceiveModal = false" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-bold hover:bg-slate-300 transition">Batal</button>
+                <button type="button" @click="confirmGoodsReceipt()" :disabled="isSavingReceipt" class="px-5 py-2.5 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 shadow flex items-center gap-2 transition disabled:opacity-50">
                     <i class="fa-solid fa-circle-check"></i>
                     <span x-text="isSavingReceipt ? 'Menyimpan...' : 'Konfirmasi Terima Barang'"></span>
                 </button>
@@ -2177,13 +2198,13 @@
     </div>
 
     <!-- Modal Catat Hasil Produksi Olahan -->
-    <div x-show="showRestockModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print" x-cloak>
-        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
-            <div class="bg-emerald-800 text-white p-4 flex justify-between items-center">
+    <div x-show="showRestockModal" @click.self="showRestockModal = false" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print" x-cloak>
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="bg-emerald-800 text-white p-4 flex justify-between items-center shrink-0">
                 <h3 class="font-bold text-base"><i class="fa-solid fa-fire-burner mr-2"></i> Catat Hasil Produksi / Restock CK</h3>
-                <button @click="showRestockModal = false" class="text-white hover:text-emerald-200 text-lg font-bold">&times;</button>
+                <button type="button" @click="showRestockModal = false" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-lg font-bold">&times;</button>
             </div>
-            <div class="p-6 space-y-4 text-xs max-h-[80vh] overflow-y-auto">
+            <div class="p-6 space-y-4 text-xs overflow-y-auto flex-1 overscroll-contain">
                 <div class="relative" @click.outside="restockSearchDropdownOpen = false">
                     <label class="block font-semibold text-slate-700 mb-1">Cari Bahan Baku / Produk Olahan <span class="text-red-600">*</span></label>
                     <div class="relative flex items-center">
@@ -2221,49 +2242,61 @@
                     </div>
                 </div>
             </div>
-            <div class="bg-slate-50 p-4 border-t border-slate-200 flex justify-end gap-3">
-                <button @click="showRestockModal = false" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-bold hover:bg-slate-300">Batal</button>
-                <button @click="submitRestock()" class="px-5 py-2 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 shadow">Simpan Hasil Produksi</button>
+            <div class="bg-slate-50 p-4 border-t border-slate-200 flex justify-end gap-3 shrink-0">
+                <button type="button" @click="showRestockModal = false" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-bold hover:bg-slate-300">Batal</button>
+                <button type="button" @click="submitRestock()" class="px-5 py-2 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 shadow">Simpan Hasil Produksi</button>
             </div>
         </div>
     </div>
 
     <!-- Modal Detail PO -->
-    <div x-show="showPODetailModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print" x-cloak>
-        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
-            <div class="bg-slate-800 text-white p-4 flex justify-between items-center">
+    <div x-show="showPODetailModal"
+         @click.self="closePODetailModal()"
+         @keydown.escape.window="closeAllModals()"
+         class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4 no-print" x-cloak>
+        <div @click.stop class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="bg-slate-800 text-white px-5 py-4 flex justify-between items-center shrink-0">
                 <h3 class="font-bold text-base"><i class="fa-solid fa-file-invoice mr-2"></i> Detail Purchase Order (PO)</h3>
-                <button @click="showPODetailModal = false" class="text-white hover:text-slate-300 text-lg font-bold">&times;</button>
+                <button type="button" @click="closePODetailModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-lg font-bold transition">&times;</button>
             </div>
             <template x-if="selectedPOForDetail">
-                <div class="p-6 space-y-4 text-xs">
-                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1">
-                        <div class="flex justify-between"><span class="text-slate-500">No. PO:</span><span class="font-bold text-slate-800" x-text="selectedPOForDetail.id"></span></div>
+                <div class="p-5 sm:p-6 space-y-4 text-xs overflow-y-auto flex-1 overscroll-contain min-h-0">
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
+                        <div class="flex justify-between"><span class="text-slate-500">No. PO:</span><span class="font-mono font-bold text-slate-800" x-text="selectedPOForDetail.id"></span></div>
                         <div class="flex justify-between"><span class="text-slate-500">Outlet Pemesan:</span><span class="font-bold text-slate-800" x-text="getOutletName(selectedPOForDetail.outletId)"></span></div>
                         <div class="flex justify-between"><span class="text-slate-500">Target Kirim:</span><span class="font-bold text-slate-800" x-text="formatDateWithDay(selectedPOForDetail.targetDate)"></span></div>
+                        <div class="flex justify-between"><span class="text-slate-500">Status PO:</span><span class="font-bold text-slate-800" x-text="getStatusLabel(selectedPOForDetail.status)"></span></div>
+                        <div x-show="selectedPOForDetail.notes" class="pt-1 border-t border-slate-200 text-slate-600">
+                            <span class="font-bold text-slate-700">Catatan:</span> <span x-text="selectedPOForDetail.notes"></span>
+                        </div>
                     </div>
-                    <table class="w-full text-left border-collapse border border-slate-200">
-                        <thead>
-                            <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
-                                <th class="p-2">Nama Item</th>
-                                <th class="p-2 text-center">Tgl Produksi CK</th>
-                                <th class="p-2 text-center">Jumlah Diminta</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            <template x-for="(it, idx) in (selectedPOForDetail.items || [])" :key="(it.itemId || '') + '-' + idx">
-                                <tr>
-                                    <td class="p-2 font-semibold text-slate-800" x-text="getItemName(it.itemId)"></td>
-                                    <td class="p-2 text-center text-[11px] text-slate-600" x-text="getLastProductionInfo(it.itemId)?.date ? formatDateTime(getLastProductionInfo(it.itemId).date) : '-'"></td>
-                                    <td class="p-2 text-center font-bold" x-text="formatQty(it.qty) + ' ' + getItemUnit(it.itemId)"></td>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
+                                    <th class="p-2.5">Nama Item</th>
+                                    <th class="p-2.5 text-center">Tgl Produksi CK</th>
+                                    <th class="p-2.5 text-center">Jumlah Diminta</th>
                                 </tr>
-                            </template>
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <template x-if="!selectedPOForDetail.items || selectedPOForDetail.items.length === 0">
+                                    <tr><td colspan="3" class="p-4 text-center text-slate-400">Tidak ada item pada dokumen PO ini.</td></tr>
+                                </template>
+                                <template x-for="(it, idx) in (selectedPOForDetail.items || [])" :key="(it.itemId || '') + '-' + idx">
+                                    <tr>
+                                        <td class="p-2.5 font-semibold text-slate-800" x-text="getItemName(it.itemId)"></td>
+                                        <td class="p-2.5 text-center text-[11px] text-slate-600" x-text="getLastProductionInfo(it.itemId)?.date ? formatDateTime(getLastProductionInfo(it.itemId).date) : '-'"></td>
+                                        <td class="p-2.5 text-center font-bold" x-text="formatQty(it.qty) + ' ' + getItemUnit(it.itemId)"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </template>
-            <div class="bg-slate-50 p-4 border-t border-slate-200 flex justify-end">
-                <button @click="showPODetailModal = false" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-bold hover:bg-slate-300">Tutup</button>
+            <div class="bg-slate-50 px-5 py-3.5 border-t border-slate-200 flex justify-end shrink-0">
+                <button type="button" @click="closePODetailModal()" class="px-5 py-2 bg-slate-800 text-white rounded-xl font-bold hover:bg-slate-900 transition">Tutup</button>
             </div>
         </div>
     </div>
@@ -2348,14 +2381,14 @@
     </div>
 
     <!-- Printable Surat Jalan / Laporan Modal -->
-    <div x-show="showPrintSJModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 print-modal-wrapper" x-cloak>
-        <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 print-modal-box">
+    <div x-show="showPrintSJModal" @click.self="closePrintModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-2 sm:p-4 print-modal-wrapper" x-cloak>
+        <div @click.stop class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 print-modal-box">
             <div class="bg-slate-800 text-white px-5 py-3.5 flex justify-between items-center shrink-0 no-print">
                 <h3 class="font-bold text-sm sm:text-base"><i class="fa-solid fa-print mr-2"></i> Cetak Dokumen (Format 1 Lembar A4)</h3>
-                <button @click="closePrintModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-lg font-bold transition">&times;</button>
+                <button type="button" @click="closePrintModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-lg font-bold transition">&times;</button>
             </div>
 
-            <div id="printable-area" class="p-5 sm:p-6 space-y-3.5 text-slate-800 bg-white overflow-y-auto flex-1 overscroll-contain">
+            <div id="printable-area" class="p-5 sm:p-6 space-y-3.5 text-slate-800 bg-white overflow-y-auto flex-1 overscroll-contain min-h-0">
                 <div class="flex justify-between items-start border-b-2 border-slate-800 pb-3 print-compact-header">
                     <div class="flex items-center gap-3">
                         <template x-if="branding.logoUrl">
@@ -2431,8 +2464,8 @@
             </div>
 
             <div class="bg-slate-50 px-5 py-3.5 border-t border-slate-200 flex justify-end gap-3 shrink-0 no-print">
-                <button @click="closePrintModal()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-bold hover:bg-slate-300">Tutup</button>
-                <button @click="triggerPrint()" class="px-5 py-2 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 shadow flex items-center gap-2">
+                <button type="button" @click="closePrintModal()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-xl font-bold hover:bg-slate-300">Tutup</button>
+                <button type="button" @click="triggerPrint()" class="px-5 py-2 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 shadow flex items-center gap-2">
                     <i class="fa-solid fa-print"></i> Cetak / Simpan PDF
                 </button>
             </div>
@@ -2760,10 +2793,12 @@
                     dadaGood: 40,
                     dadaSample: 0,
                     dadaReject: 0,
+                    dadaRejectSkuId: '',
                     dadaNotes: '',
                     pahaGood: 40,
                     pahaSample: 0,
                     pahaReject: 0,
+                    pahaRejectSkuId: '',
                     pahaNotes: ''
                 },
 
@@ -3647,6 +3682,11 @@
                 },
 
                 // ================= STOCK CARD LOGGING =================
+                generateUniqueId(prefix) {
+                    const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+                    return `${prefix}-${Date.now()}-${rand}`;
+                },
+
                 async recordStockMutation(itemId, qtyDelta, refNo) {
                     const item = this.getItemById(itemId);
                     if (!item) return;
@@ -3662,7 +3702,7 @@
                     this.inventory = this.inventory.map(it => it.id === itemId ? updatedItem : it);
                     await this.persistDoc('inventory', itemId, updatedItem);
 
-                    const logId = 'LOG-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+                    const logId = this.generateUniqueId('LOG');
                     const logEntry = {
                         id: logId,
                         timestamp: nowIso,
@@ -3875,9 +3915,14 @@
                         this.showToast('Pilih target tanggal pengiriman.');
                         return;
                     }
-                    const validItems = this.newPO.items
-                        .filter(i => i.itemId && Number(i.qty) > 0)
-                        .map(i => ({ itemId: i.itemId, qty: this.roundQty(i.qty) }));
+                    const mergedMap = new Map();
+                    for (const row of (this.newPO.items || [])) {
+                        const qtyVal = this.roundQty(row.qty);
+                        if (row.itemId && qtyVal > 0) {
+                            mergedMap.set(row.itemId, this.roundQty((mergedMap.get(row.itemId) || 0) + qtyVal));
+                        }
+                    }
+                    const validItems = Array.from(mergedMap.entries()).map(([itemId, qty]) => ({ itemId, qty }));
 
                     if (validItems.length === 0) {
                         this.showToast('Pilih minimal 1 produk dengan jumlah lebih dari 0.');
@@ -3887,35 +3932,36 @@
                     this.isSubmittingPO = true;
                     try {
                         if (this.editingRestoPOId) {
-                            const existing = this.pos.find(p => p.id === this.editingRestoPOId);
+                            const existing = (this.pos || []).find(p => p.id === this.editingRestoPOId);
                             if (existing) {
                                 const updated = {
                                     ...existing,
                                     targetDate: this.newPO.targetDate,
-                                    notes: this.newPO.notes,
+                                    notes: (this.newPO.notes || '').trim(),
                                     items: validItems,
                                     updatedAt: new Date().toISOString()
                                 };
                                 this.pos = this.pos.map(p => p.id === existing.id ? updated : p);
                                 await this.persistDoc('pos', existing.id, updated);
-                                this.showToast(`PO ${existing.id} berhasil diperbarui!`);
+                                this.showToast(`PO ${existing.id} berhasil diperbarui.`);
                             }
                         } else {
-                            const poId = 'PO-' + getLocalDateStr().replace(/-/g, '') + '-' + String(Math.floor(100 + Math.random() * 900));
+                            const poId = 'PO-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + String(Math.floor(100 + Math.random() * 900));
                             const newDoc = {
                                 id: poId,
                                 outletId: this.selectedOutletId,
                                 targetDate: this.newPO.targetDate,
-                                notes: this.newPO.notes || '',
+                                notes: (this.newPO.notes || '').trim(),
                                 items: validItems,
                                 status: 'PENDING',
                                 createdAt: new Date().toISOString()
                             };
-                            this.pos = [newDoc, ...this.pos];
+                            this.pos = [newDoc, ...(this.pos || [])];
                             await this.persistDoc('pos', poId, newDoc);
                             this.showToast(`Purchase Order ${poId} berhasil dikirim ke Central Kitchen!`);
                         }
                         this.showCreatePOModal = false;
+                        this.editingRestoPOId = '';
                     } finally {
                         this.isSubmittingPO = false;
                     }
@@ -3924,14 +3970,40 @@
                 viewPODetail(po) {
                     if (!po) return;
                     if (po.sjId) {
-                        const sj = this.deliveryNotes.find(s => s.id === po.sjId);
+                        const sj = (this.deliveryNotes || []).find(s => s.id === po.sjId);
                         if (sj) {
                             this.openPrintSJModal(sj);
                             return;
                         }
                     }
-                    this.selectedPOForDetail = po;
+                    this.selectedPOForDetail = JSON.parse(JSON.stringify(po));
                     this.showPODetailModal = true;
+                },
+
+                closePODetailModal() {
+                    this.showPODetailModal = false;
+                    this.selectedPOForDetail = null;
+                },
+
+                closeAllModals() {
+                    this.showPODetailModal = false;
+                    this.selectedPOForDetail = null;
+                    this.showPrintSJModal = false;
+                    this.showCreatePOModal = false;
+                    this.showProcessPOModal = false;
+                    this.showReceiveModal = false;
+                    this.showRestockModal = false;
+                    this.showPoultryProductionModal = false;
+                    this.showScheduleModal = false;
+                    this.showBatchProductionModal = false;
+                    this.showResolveDiscrepancyModal = false;
+                    this.showAddItemModal = false;
+                    this.showEditItemModal = false;
+                    this.showCategoryModal = false;
+                    this.showOutletModal = false;
+                    this.showAdminEditPOModal = false;
+                    this.showAdminEditSJModal = false;
+                    this.confirmModal.show = false;
                 },
 
                 openProcessPOModal(po) {
@@ -3941,14 +4013,15 @@
                         courierType: 'Internal Driver (Samuda Fleet)',
                         driverName: '',
                         plateOrResi: '',
-                        senderName: ''
+                        senderName: 'Admin CK'
                     };
                     this.processItems = (po.items || []).map(it => {
-                        const stock = this.getItemStock(it.itemId);
+                        const avail = this.getItemStock(it.itemId);
+                        const req = this.roundQty(it.qty);
                         return {
                             itemId: it.itemId,
-                            qtyRequested: Number(it.qty),
-                            qtyShipped: Math.min(Number(it.qty), stock),
+                            qtyRequested: req,
+                            qtyShipped: Math.min(req, avail),
                             isExtra: false
                         };
                     });
@@ -3956,122 +4029,109 @@
                 },
 
                 addExtraItemToProcessPO() {
-                    const defaultItem = this.uniqueInventory.find(inv => Number(inv.stock) > 0) || this.uniqueInventory[0];
-                    if (!defaultItem) {
-                        this.showToast('Katalog produk CK masih kosong.');
-                        return;
-                    }
+                    const firstId = this.uniqueInventory[0]?.id || '';
+                    if (!firstId) return;
                     this.processItems.push({
-                        itemId: defaultItem.id,
+                        itemId: firstId,
                         qtyRequested: 0,
-                        qtyShipped: Number(defaultItem.stock) > 0 ? 1 : 0,
+                        qtyShipped: 1,
                         isExtra: true
                     });
                 },
 
                 onExtraProcessItemChange(pItem) {
-                    const stock = this.getItemStock(pItem.itemId);
-                    pItem.qtyShipped = stock > 0 ? Math.min(1, stock) : 0;
+                    if (Number(pItem.qtyShipped || 0) <= 0) pItem.qtyShipped = 1;
                 },
 
                 removeExtraItemFromProcessPO(idx) {
-                    if (this.processItems[idx]?.isExtra) {
-                        this.processItems.splice(idx, 1);
-                    }
+                    this.processItems.splice(idx, 1);
                 },
 
                 async confirmProcessPOAndDispatch() {
                     if (!this.activePOForProcess) return;
                     const sender = (this.dispatchForm.senderName || '').trim();
                     if (!sender) {
-                        this.showToast('Isi nama Petugas Pengirim CK terlebih dahulu.');
-                        return;
-                    }
-                    const shippedList = this.processItems
-                        .filter(it => it.itemId && Number(it.qtyShipped) > 0)
-                        .map(it => ({
-                            itemId: it.itemId,
-                            qtyRequested: Number(it.qtyRequested || 0),
-                            qtyShipped: this.roundQty(it.qtyShipped),
-                            qtyReceived: null,
-                            isExtra: Boolean(it.isExtra)
-                        }));
-
-                    if (shippedList.length === 0) {
-                        this.showToast('Minimal ada 1 item yang dikirim dengan jumlah > 0.');
+                        this.showToast('Nama Petugas Pengirim CK wajib diisi.');
                         return;
                     }
 
-                    for (const row of shippedList) {
-                        if (row.qtyShipped > this.getItemStock(row.itemId)) {
-                            this.showToast(`Stok ${this.getItemName(row.itemId)} tidak mencukupi!`);
-                            return;
-                        }
+                    const validRows = (this.processItems || []).filter(r => r.itemId && Number(r.qtyShipped) > 0);
+                    if (validRows.length === 0) {
+                        this.showToast('Minimal ada 1 item dengan jumlah kirim lebih dari 0.');
+                        return;
                     }
 
-                    const totalShippedByItem = {};
-                    for (const row of shippedList) {
-                        totalShippedByItem[row.itemId] = this.roundQty((totalShippedByItem[row.itemId] || 0) + row.qtyShipped);
-                        if (totalShippedByItem[row.itemId] > this.getItemStock(row.itemId)) {
-                            this.showToast(`Total kirim ${this.getItemName(row.itemId)} (${this.formatQty(totalShippedByItem[row.itemId])}) melebihi stok CK (${this.formatQty(this.getItemStock(row.itemId))})!`);
+                    const totalByItem = {};
+                    for (const row of validRows) {
+                        totalByItem[row.itemId] = this.roundQty((totalByItem[row.itemId] || 0) + Number(row.qtyShipped));
+                    }
+                    for (const [itemId, totalShip] of Object.entries(totalByItem)) {
+                        const avail = this.getItemStock(itemId);
+                        if (totalShip > avail) {
+                            this.showToast(`Stok ${this.getItemName(itemId)} tidak mencukupi (Tersedia: ${this.formatQty(avail)}, Kirim: ${this.formatQty(totalShip)}).`);
                             return;
                         }
                     }
 
                     this.isDispatchingPO = true;
                     try {
-                        const sjId = 'SJ-' + getLocalDateStr().replace(/-/g, '') + '-' + String(Math.floor(100 + Math.random() * 900));
-                        const outletName = this.getOutletName(this.activePOForProcess.outletId);
+                        const sjId = 'SJ-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + String(Math.floor(100 + Math.random() * 900));
+                        const nowIso = new Date().toISOString();
 
-                        for (const row of shippedList) {
-                            await this.recordStockMutation(row.itemId, -row.qtyShipped, `${sjId} (${outletName})`);
+                        for (const [itemId, totalShip] of Object.entries(totalByItem)) {
+                            await this.recordStockMutation(itemId, -totalShip, sjId);
                         }
 
-                        const sjDoc = {
+                        const sjPayload = {
                             id: sjId,
                             poId: this.activePOForProcess.id,
                             outletId: this.activePOForProcess.outletId,
-                            dispatchTime: new Date().toISOString(),
-                            courierType: this.dispatchForm.courierType,
-                            driverName: (this.dispatchForm.driverName || '').trim() || '-',
-                            plateOrResi: (this.dispatchForm.plateOrResi || '').trim() || '-',
+                            dispatchTime: nowIso,
+                            courierType: this.dispatchForm.courierType || 'Internal Driver',
+                            driverName: (this.dispatchForm.driverName || '-').trim(),
+                            plateOrResi: (this.dispatchForm.plateOrResi || '-').trim(),
                             senderName: sender,
-                            items: shippedList,
-                            status: 'IN_TRANSIT',
                             receiverName: '',
-                            discrepancyNotes: '',
-                            discrepancyResolved: false
+                            status: 'IN_TRANSIT',
+                            items: validRows.map(r => ({
+                                itemId: r.itemId,
+                                qtyRequested: this.roundQty(r.qtyRequested || 0),
+                                qtyShipped: this.roundQty(r.qtyShipped),
+                                qtyReceived: null,
+                                isExtra: Boolean(r.isExtra)
+                            }))
                         };
 
-                        this.deliveryNotes = [sjDoc, ...this.deliveryNotes];
-                        await this.persistDoc('deliveryNotes', sjId, sjDoc);
+                        this.deliveryNotes = [sjPayload, ...(this.deliveryNotes || [])];
+                        await this.persistDoc('deliveryNotes', sjId, sjPayload);
 
                         const updatedPO = {
                             ...this.activePOForProcess,
                             status: 'SHIPPED',
-                            sjId
+                            sjId,
+                            shippedAt: nowIso
                         };
                         this.pos = this.pos.map(p => p.id === updatedPO.id ? updatedPO : p);
                         await this.persistDoc('pos', updatedPO.id, updatedPO);
 
                         this.showProcessPOModal = false;
-                        this.showToast(`Surat Jalan ${sjId} diterbitkan & stok CK terpotong.`);
-                        this.openPrintSJModal(sjDoc);
+                        this.showToast(`Surat Jalan ${sjId} diterbitkan & stok CK otomatis terpotong!`);
+                        this.openPrintSJModal(sjPayload);
                     } finally {
                         this.isDispatchingPO = false;
                     }
                 },
 
                 openReceiveModal(sj) {
+                    if (!sj) return;
                     this.activeSJForReceive = sj;
                     this.receiveReceiverName = '';
                     this.receiveDiscrepancyNotes = '';
                     this.receiveItemsForm = (sj.items || []).map((it, idx) => ({
                         rowIdx: idx,
                         itemId: it.itemId,
-                        qtyRequested: Number(it.qtyRequested || 0),
-                        qtyShipped: Number(it.qtyShipped),
-                        qtyReceived: Number(it.qtyShipped),
+                        qtyShipped: this.roundQty(it.qtyShipped),
+                        qtyReceived: this.roundQty(it.qtyShipped),
                         isExtra: Boolean(it.isExtra)
                     }));
                     this.showReceiveModal = true;
@@ -4081,63 +4141,61 @@
                     if (!this.activeSJForReceive) return;
                     const receiver = (this.receiveReceiverName || '').trim();
                     if (!receiver) {
-                        this.showToast('Isi nama penerima di outlet terlebih dahulu.');
+                        this.showToast('Nama Penerima / Staff Outlet wajib diisi.');
                         return;
                     }
 
                     this.isSavingReceipt = true;
                     try {
                         let hasDiscrepancy = false;
-                        let totalReturnedToCK = 0;
-                        const outletName = this.getOutletName(this.activeSJForReceive.outletId);
+                        let returnedCount = 0;
 
-                        const finalItems = [];
-                        for (const it of this.receiveItemsForm) {
-                            const shipped = Number(it.qtyShipped || 0);
-                            const received = this.roundQty(Math.max(0, Number(it.qtyReceived || 0)));
+                        const updatedItems = this.receiveItemsForm.map(r => {
+                            const shipped = this.roundQty(r.qtyShipped);
+                            const received = Math.max(0, this.roundQty(r.qtyReceived));
                             if (received !== shipped) hasDiscrepancy = true;
-
-                            // Jika jumlah diterima resto lebih kecil dari Surat Jalan, kembalikan selisih otomatis ke stok CK
-                            if (received < shipped) {
-                                const returnQty = this.roundQty(shipped - received);
-                                totalReturnedToCK = this.roundQty(totalReturnedToCK + returnQty);
-                                await this.recordStockMutation(it.itemId, returnQty, `RETUR-${this.activeSJForReceive.id} (${outletName})`);
-                            }
-
-                            finalItems.push({
-                                itemId: it.itemId,
-                                qtyRequested: Number(it.qtyRequested || 0),
+                            return {
+                                itemId: r.itemId,
+                                qtyRequested: shipped,
                                 qtyShipped: shipped,
                                 qtyReceived: received,
-                                isExtra: Boolean(it.isExtra)
-                            });
+                                isExtra: Boolean(r.isExtra)
+                            };
+                        });
+
+                        for (const it of updatedItems) {
+                            if (it.qtyReceived < it.qtyShipped) {
+                                const diffBack = this.roundQty(it.qtyShipped - it.qtyReceived);
+                                await this.recordStockMutation(it.itemId, diffBack, `RETUR-${this.activeSJForReceive.id}`);
+                                returnedCount++;
+                            }
                         }
 
                         const updatedSJ = {
                             ...this.activeSJForReceive,
-                            items: finalItems,
                             status: hasDiscrepancy ? 'DISCREPANCY' : 'DELIVERED',
-                            receivedTime: new Date().toISOString(),
                             receiverName: receiver,
+                            receivedAt: new Date().toISOString(),
                             discrepancyNotes: (this.receiveDiscrepancyNotes || '').trim(),
-                            discrepancyResolved: false
+                            discrepancyResolved: false,
+                            items: updatedItems
                         };
 
                         this.deliveryNotes = this.deliveryNotes.map(s => s.id === updatedSJ.id ? updatedSJ : s);
                         await this.persistDoc('deliveryNotes', updatedSJ.id, updatedSJ);
 
-                        const linkedPO = this.pos.find(p => p.id === updatedSJ.poId);
+                        const linkedPO = (this.pos || []).find(p => p.id === updatedSJ.poId);
                         if (linkedPO) {
-                            const updatedPO = { ...linkedPO, status: 'COMPLETED' };
-                            this.pos = this.pos.map(p => p.id === linkedPO.id ? updatedPO : p);
-                            await this.persistDoc('pos', linkedPO.id, updatedPO);
+                            const donePO = { ...linkedPO, status: 'COMPLETED', completedAt: new Date().toISOString() };
+                            this.pos = this.pos.map(p => p.id === donePO.id ? donePO : p);
+                            await this.persistDoc('pos', donePO.id, donePO);
                         }
 
                         this.showReceiveModal = false;
-                        if (hasDiscrepancy && totalReturnedToCK > 0) {
-                            this.showToast(`Penerimaan disimpan dengan selisih. ${this.formatQty(totalReturnedToCK)} unit otomatis dikembalikan ke stok CK!`);
+                        if (returnedCount > 0) {
+                            this.showToast(`Penerimaan dikonfirmasi dengan selisih. ${returnedCount} item selisih kurang otomatis diretur ke stok CK!`);
                         } else {
-                            this.showToast(hasDiscrepancy ? 'Penerimaan disimpan dengan laporan selisih.' : 'Barang dikonfirmasi diterima sesuai Surat Jalan!');
+                            this.showToast(`Surat Jalan ${updatedSJ.id} berhasil dikonfirmasi diterima sesuai!`);
                         }
                     } finally {
                         this.isSavingReceipt = false;
@@ -4154,31 +4212,128 @@
                 },
 
                 async submitResolveDiscrepancy() {
-                    if (!this.resolvingSJ || !(this.resolveForm.resolutionNotes || '').trim()) {
-                        this.showToast('Isi catatan penyelesaian selisih.');
-                        return;
-                    }
-                    const updatedSJ = {
+                    if (!this.resolvingSJ) return;
+                    const updated = {
                         ...this.resolvingSJ,
                         discrepancyResolved: true,
-                        resolvedBy: this.resolveForm.resolvedBy,
-                        resolutionNotes: this.resolveForm.resolutionNotes.trim(),
+                        resolvedBy: (this.resolveForm.resolvedBy || 'Admin Central Kitchen').trim(),
+                        resolutionNotes: (this.resolveForm.resolutionNotes || 'Selisih telah diverifikasi dan disesuaikan.').trim(),
                         resolvedAt: new Date().toISOString()
                     };
-                    this.deliveryNotes = this.deliveryNotes.map(s => s.id === updatedSJ.id ? updatedSJ : s);
-                    await this.persistDoc('deliveryNotes', updatedSJ.id, updatedSJ);
+                    this.deliveryNotes = this.deliveryNotes.map(s => s.id === updated.id ? updated : s);
+                    await this.persistDoc('deliveryNotes', updated.id, updated);
                     this.showResolveDiscrepancyModal = false;
-                    this.showToast('Laporan selisih berhasil ditindaklanjuti.');
+                    this.showToast('Laporan selisih Surat Jalan telah ditandai selesai.');
                 },
 
-                // ================= PRODUCTION & PRIORITY =================
+                // ================= PRODUKSI & BUFFER =================
+                startInlineEditBuffer(item) {
+                    this.inlineEditBufferId = item.id;
+                    this.inlineEditBufferValue = this.getItemMinBuffer(item);
+                },
+
+                async saveInlineBuffer(item) {
+                    const newBuf = Math.max(0, this.roundQty(this.inlineEditBufferValue));
+                    const updated = { ...item, minStock: newBuf };
+                    this.inventory = this.inventory.map(it => it.id === item.id ? updated : it);
+                    await this.persistDoc('inventory', item.id, updated);
+                    this.inlineEditBufferId = '';
+                    this.showToast(`Buffer ${item.name} diperbarui menjadi ${this.formatQty(newBuf)} ${item.unit}.`);
+                },
+
+                isItemSelectedForProduction(itemId) {
+                    return this.selectedProductionIds.includes(itemId);
+                },
+
+                toggleProductionItem(itemId) {
+                    if (this.selectedProductionIds.includes(itemId)) {
+                        this.selectedProductionIds = this.selectedProductionIds.filter(id => id !== itemId);
+                    } else {
+                        this.selectedProductionIds = [...this.selectedProductionIds, itemId];
+                    }
+                },
+
+                selectAllProductionItems() {
+                    if (this.selectedProductionIds.length === this.lowStockItems.length) {
+                        this.selectedProductionIds = [];
+                    } else {
+                        this.selectedProductionIds = this.lowStockItems.map(it => it.id);
+                    }
+                },
+
+                getCustomProductionQty(item) {
+                    if (this.customProductionQtyMap[item.id] !== undefined) {
+                        return this.customProductionQtyMap[item.id];
+                    }
+                    const deficit = Math.max(1, this.roundQty(this.getItemMinBuffer(item) * 1.5 - Number(item.stock || 0)));
+                    return deficit;
+                },
+
+                setCustomProductionQty(itemId, val) {
+                    this.customProductionQtyMap = { ...this.customProductionQtyMap, [itemId]: Math.max(0, Number(val) || 0) };
+                },
+
+                async scheduleSelectedPriorityItems() {
+                    const targetDate = this.selectedCalendarDate || getLocalDateStr();
+                    let created = 0;
+                    for (const itemId of this.selectedProductionIds) {
+                        const item = this.getItemById(itemId);
+                        if (!item) continue;
+                        const qty = Math.max(1, this.roundQty(this.getCustomProductionQty(item)));
+                        const id = 'SCH-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+                        const entry = {
+                            id,
+                            date: targetDate,
+                            shift: 'Shift Pagi (06:00 - 14:00)',
+                            itemId,
+                            qty,
+                            pic: 'Kepala Dapur CK',
+                            notes: 'Prioritas Buffer',
+                            status: 'PLANNED',
+                            createdAt: new Date().toISOString()
+                        };
+                        this.productionSchedules = [...this.productionSchedules, entry];
+                        await this.persistDoc('productionSchedules', id, entry);
+                        created++;
+                    }
+                    this.selectedProductionIds = [];
+                    this.showToast(`${created} item prioritas dijadwalkan pada ${this.formatDate(targetDate)}.`);
+                },
+
+                openBatchProductionModal() {
+                    this.batchProductionRef = 'PROD-BATCH-' + new Date().toISOString().slice(0, 10).replace(/-/g, '');
+                    this.batchProductionItems = this.selectedProductionIds.map(id => {
+                        const item = this.getItemById(id);
+                        return { itemId: id, qty: item ? this.getCustomProductionQty(item) : 10 };
+                    });
+                    this.showBatchProductionModal = true;
+                },
+
+                async submitBatchProduction() {
+                    const ref = (this.batchProductionRef || 'PROD-BATCH').trim();
+                    const validRows = (this.batchProductionItems || []).filter(r => r.itemId && this.roundQty(r.qty) > 0);
+                    if (validRows.length === 0) {
+                        this.showToast('Masukkan minimal 1 produk dengan jumlah produksi lebih dari 0.');
+                        return;
+                    }
+                    let count = 0;
+                    for (const row of validRows) {
+                        const q = this.roundQty(row.qty);
+                        await this.recordStockMutation(row.itemId, q, ref);
+                        count++;
+                    }
+                    this.showBatchProductionModal = false;
+                    this.selectedProductionIds = [];
+                    this.showToast(`${count} item hasil produksi batch berhasil ditambahkan ke stok!`);
+                },
+
                 openRestockModal() {
                     this.restockSearchText = '';
                     this.restockSearchDropdownOpen = false;
                     this.restockForm = {
                         itemId: '',
                         qty: 10,
-                        refNo: 'PROD-' + getLocalDateStr().replace(/-/g, '')
+                        refNo: 'PROD-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + String(Math.floor(10 + Math.random() * 90))
                     };
                     this.showRestockModal = true;
                 },
@@ -4192,18 +4347,61 @@
                 clearRestockItemSelection() {
                     this.restockForm.itemId = '';
                     this.restockSearchText = '';
-                    this.restockSearchDropdownOpen = true;
                 },
 
                 async submitRestock() {
-                    if (!this.restockForm.itemId || Number(this.restockForm.qty) <= 0) {
-                        this.showToast('Pilih produk dan masukkan jumlah layak > 0.');
+                    if (!this.restockForm.itemId) {
+                        this.showToast('Pilih produk hasil produksi terlebih dahulu.');
                         return;
                     }
-                    const batch = (this.restockForm.refNo || '').trim() || ('PROD-' + Date.now());
-                    await this.recordStockMutation(this.restockForm.itemId, Number(this.restockForm.qty), batch);
+                    const qty = this.roundQty(this.restockForm.qty);
+                    if (qty <= 0) {
+                        this.showToast('Jumlah masuk stok harus lebih dari 0.');
+                        return;
+                    }
+                    const ref = (this.restockForm.refNo || ('PROD-' + Date.now())).trim();
+                    await this.recordStockMutation(this.restockForm.itemId, qty, ref);
                     this.showRestockModal = false;
-                    this.showToast('Hasil produksi berhasil dicatat dan menambah stok ready.');
+                    this.showToast(`Hasil produksi +${this.formatQty(qty)} ${this.getItemUnit(this.restockForm.itemId)} dicatat ke stok CK.`);
+                },
+
+                openPoultryProductionModal() {
+                    this.poultrySplitForm = {
+                        species: 'broiler',
+                        totalWhole: 20,
+                        batchNo: 'PROD-UNGGAS-' + new Date().toISOString().slice(0, 10).replace(/-/g, ''),
+                        dadaGood: 40,
+                        dadaSample: 0,
+                        dadaReject: 0,
+                        dadaRejectSkuId: this.findExistingRejectSku('dada')?.id || '',
+                        dadaNotes: '',
+                        pahaGood: 40,
+                        pahaSample: 0,
+                        pahaReject: 0,
+                        pahaRejectSkuId: this.findExistingRejectSku('paha')?.id || '',
+                        pahaNotes: ''
+                    };
+                    this.showPoultryProductionModal = true;
+                },
+
+                onPoultrySpeciesChange() {
+                    this.autoSplitPoultryHalves();
+                    this.poultrySplitForm.dadaRejectSkuId = this.findExistingRejectSku('dada')?.id || '';
+                    this.poultrySplitForm.pahaRejectSkuId = this.findExistingRejectSku('paha')?.id || '';
+                },
+
+                autoSplitPoultryHalves() {
+                    const whole = Math.max(0, Number(this.poultrySplitForm.totalWhole) || 0);
+                    this.poultrySplitForm.dadaGood = whole * 2;
+                    this.poultrySplitForm.pahaGood = whole * 2;
+                    this.poultrySplitForm.dadaSample = 0;
+                    this.poultrySplitForm.dadaReject = 0;
+                    this.poultrySplitForm.pahaSample = 0;
+                    this.poultrySplitForm.pahaReject = 0;
+                },
+
+                get availableRejectSkus() {
+                    return this.uniqueInventory.filter(it => /\breject\b/i.test(this.normalizePoultryName(it.name)));
                 },
 
                 getPoultryPartLabel(part) {
@@ -4215,251 +4413,184 @@
                     return map[this.poultrySplitForm.species]?.[part] || part;
                 },
 
-                findPoultryPartItem(part) {
-                    const label = this.getPoultryPartLabel(part).toLowerCase();
-                    return this.uniqueInventory.find(it => (it.name || '').toLowerCase().includes(label)) || null;
+                normalizePoultryName(str) {
+                    return String(str || '')
+                        .toLowerCase()
+                        .replace(/broiler/g, 'boiler')
+                        .replace(/[^a-z0-9\s]/g, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
                 },
 
-                openPoultryProductionModal() {
-                    this.poultrySplitForm = {
-                        species: 'broiler',
-                        totalWhole: 20,
-                        batchNo: 'PROD-UNGGAS-' + getLocalDateStr().replace(/-/g, ''),
-                        dadaGood: 40,
-                        dadaSample: 0,
-                        dadaReject: 0,
-                        dadaNotes: '',
-                        pahaGood: 40,
-                        pahaSample: 0,
-                        pahaReject: 0,
-                        pahaNotes: ''
+                findExistingPoultryItem(targetName) {
+                    const normTarget = this.normalizePoultryName(targetName);
+                    const nonRejectList = this.uniqueInventory.filter(it => !/\breject\b/i.test(this.normalizePoultryName(it.name)));
+
+                    let found = nonRejectList.find(it => this.normalizePoultryName(it.name) === normTarget);
+                    if (!found) {
+                        const tokens = normTarget.split(' ').filter(tk => tk !== 'potong');
+                        found = nonRejectList.find(it => {
+                            const normIt = this.normalizePoultryName(it.name);
+                            return tokens.every(tk => normIt.includes(tk));
+                        });
+                    }
+                    return found || null;
+                },
+
+                findExistingRejectSku(part) {
+                    const rejectList = this.availableRejectSkus;
+                    if (rejectList.length === 0) return null;
+
+                    const speciesKeywords = {
+                        broiler: ['boiler', 'ayam'],
+                        bebek: ['bebek'],
+                        pejantan: ['pejantan']
                     };
-                    this.showPoultryProductionModal = true;
-                },
+                    const spKeys = speciesKeywords[this.poultrySplitForm.species] || [];
 
-                onPoultrySpeciesChange() {
-                    this.autoSplitPoultryHalves();
-                },
+                    // 1. Cari SKU reject yang cocok dengan spesies & bagian (dada/paha)
+                    let match = rejectList.find(it => {
+                        const norm = this.normalizePoultryName(it.name);
+                        return norm.includes(part) && spKeys.some(k => norm.includes(k));
+                    });
+                    if (match) return match;
 
-                autoSplitPoultryHalves() {
-                    const half = Math.max(0, Number(this.poultrySplitForm.totalWhole || 0)) * 2;
-                    this.poultrySplitForm.dadaGood = half;
-                    this.poultrySplitForm.dadaSample = 0;
-                    this.poultrySplitForm.dadaReject = 0;
-                    this.poultrySplitForm.pahaGood = half;
-                    this.poultrySplitForm.pahaSample = 0;
-                    this.poultrySplitForm.pahaReject = 0;
+                    // 2. Cari SKU reject yang cocok dengan bagian (dada/paha) saja
+                    match = rejectList.find(it => this.normalizePoultryName(it.name).includes(part));
+                    if (match) return match;
+
+                    // 3. Fallback ke SKU reject umum pertama yang tersedia (mis. "Ayam Reject" / "Unggas Reject")
+                    return rejectList[0];
                 },
 
                 async submitPoultrySplitProduction() {
-                    const batch = (this.poultrySplitForm.batchNo || '').trim() || ('PROD-UNGGAS-' + Date.now());
-                    const dadaItem = this.findPoultryPartItem('dada');
-                    const pahaItem = this.findPoultryPartItem('paha');
+                    const batchNo = (this.poultrySplitForm.batchNo || ('PROD-UNGGAS-' + Date.now())).trim();
+                    const dadaName = this.getPoultryPartLabel('dada');
+                    const pahaName = this.getPoultryPartLabel('paha');
+                    const dadaItem = this.findExistingPoultryItem(dadaName);
+                    const pahaItem = this.findExistingPoultryItem(pahaName);
 
-                    if (!dadaItem || !pahaItem) {
-                        this.showToast('Master SKU potongan Dada/Paha untuk unggas ini belum tersedia.');
+                    const dadaGood = Math.max(0, this.roundQty(this.poultrySplitForm.dadaGood));
+                    const pahaGood = Math.max(0, this.roundQty(this.poultrySplitForm.pahaGood));
+                    const dadaReject = Math.max(0, this.roundQty(this.poultrySplitForm.dadaReject));
+                    const pahaReject = Math.max(0, this.roundQty(this.poultrySplitForm.pahaReject));
+
+                    if (dadaGood > 0 && !dadaItem) {
+                        this.showToast(`SKU "${dadaName}" tidak ditemukan di Master Katalog.`);
+                        return;
+                    }
+                    if (pahaGood > 0 && !pahaItem) {
+                        this.showToast(`SKU "${pahaName}" tidak ditemukan di Master Katalog.`);
                         return;
                     }
 
-                    if (Number(this.poultrySplitForm.dadaGood) > 0) {
-                        await this.recordStockMutation(dadaItem.id, Number(this.poultrySplitForm.dadaGood), batch);
+                    const dadaRejectItem = dadaReject > 0
+                        ? (this.getItemById(this.poultrySplitForm.dadaRejectSkuId) || this.findExistingRejectSku('dada'))
+                        : null;
+                    const pahaRejectItem = pahaReject > 0
+                        ? (this.getItemById(this.poultrySplitForm.pahaRejectSkuId) || this.findExistingRejectSku('paha'))
+                        : null;
+
+                    if ((dadaReject > 0 && !dadaRejectItem) || (pahaReject > 0 && !pahaRejectItem)) {
+                        this.showToast('SKU Reject belum tersedia di Master Katalog. Tambahkan SKU bertuliskan REJECT di Master SKU terlebih dahulu.');
+                        return;
                     }
-                    if (Number(this.poultrySplitForm.pahaGood) > 0) {
-                        await this.recordStockMutation(pahaItem.id, Number(this.poultrySplitForm.pahaGood), batch);
-                    }
+
+                    // 1. Produk Layak masuk ke stok SKU Dada & Paha yang sudah ada
+                    if (dadaGood > 0) await this.recordStockMutation(dadaItem.id, dadaGood, batchNo);
+                    if (pahaGood > 0) await this.recordStockMutation(pahaItem.id, pahaGood, batchNo);
 
                     const nowIso = new Date().toISOString();
-                    const saveAudit = async (col, listName, item, qty, notes) => {
-                        if (Number(qty) <= 0) return;
-                        const id = col.toUpperCase() + '-' + Date.now() + '-' + Math.floor(Math.random() * 100);
-                        const docObj = {
-                            id,
-                            timestamp: nowIso,
-                            batchNo: batch,
-                            itemId: item.id,
-                            itemName: item.name,
-                            qty: Number(qty),
-                            unit: item.unit,
-                            notes: notes || '-'
-                        };
-                        this[listName] = [docObj, ...this[listName]];
-                        await this.persistDoc(col, id, docObj);
-                    };
 
-                    await saveAudit('rejectLogs', 'rejectLogs', dadaItem, this.poultrySplitForm.dadaReject, this.poultrySplitForm.dadaNotes);
-                    await saveAudit('rejectLogs', 'rejectLogs', pahaItem, this.poultrySplitForm.pahaReject, this.poultrySplitForm.pahaNotes);
-                    await saveAudit('sampleLogs', 'sampleLogs', dadaItem, this.poultrySplitForm.dadaSample, this.poultrySplitForm.dadaNotes);
-                    await saveAudit('sampleLogs', 'sampleLogs', pahaItem, this.poultrySplitForm.pahaSample, this.poultrySplitForm.pahaNotes);
+                    // 2. Reject masuk ke SKU bertuliskan REJECT yang sudah tersedia + dicatat di log Reject
+                    const rejectEntries = [
+                        { skuItem: dadaRejectItem, qty: dadaReject, partLabel: dadaName },
+                        { skuItem: pahaRejectItem, qty: pahaReject, partLabel: pahaName }
+                    ];
+                    const rejectStockTotals = new Map();
+                    for (const r of rejectEntries) {
+                        if (r.qty > 0 && r.skuItem) {
+                            rejectStockTotals.set(r.skuItem.id, this.roundQty((rejectStockTotals.get(r.skuItem.id) || 0) + r.qty));
+
+                            const rId = this.generateUniqueId('REJ');
+                            const rDoc = {
+                                id: rId,
+                                timestamp: nowIso,
+                                batchNo,
+                                itemName: r.skuItem.name,
+                                qty: r.qty,
+                                unit: r.skuItem.unit || 'pcs',
+                                notes: `Sortir ${r.partLabel} (Masuk ke ${r.skuItem.name})`
+                            };
+                            this.rejectLogs = [rDoc, ...(this.rejectLogs || [])];
+                            await this.persistDoc('rejectLogs', rId, rDoc);
+                        }
+                    }
+                    for (const [rejSkuId, totalRejQty] of rejectStockTotals.entries()) {
+                        await this.recordStockMutation(rejSkuId, totalRejQty, `${batchNo}-REJECT`);
+                    }
+
+                    // 3. Sampel QC hanya dicatat di laporan Sampel QC (TIDAK masuk stok)
+                    const sampleEntries = [
+                        { itemName: dadaName, qty: Math.max(0, this.roundQty(this.poultrySplitForm.dadaSample)) },
+                        { itemName: pahaName, qty: Math.max(0, this.roundQty(this.poultrySplitForm.pahaSample)) }
+                    ];
+                    for (const s of sampleEntries) {
+                        if (s.qty > 0) {
+                            const sId = this.generateUniqueId('SMP');
+                            const sDoc = { id: sId, timestamp: nowIso, batchNo, itemName: s.itemName, qty: s.qty, unit: 'pcs', notes: 'Sampel QC Unggas (Non-Stok)' };
+                            this.sampleLogs = [sDoc, ...(this.sampleLogs || [])];
+                            await this.persistDoc('sampleLogs', sId, sDoc);
+                        }
+                    }
 
                     this.showPoultryProductionModal = false;
-                    this.showToast('Produksi unggas, sampel QC, dan catatan reject berhasil disimpan.');
+                    this.showToast('Produksi unggas disimpan: Layak masuk SKU utama, Reject masuk SKU Reject yang tersedia, Sampel dicatat non-stok.');
                 },
 
-                isItemSelectedForProduction(id) {
-                    return this.selectedProductionIds.includes(id);
+                async deleteRejectLog(id) {
+                    this.rejectLogs = (this.rejectLogs || []).filter(r => r.id !== id);
+                    await this.removeDoc('rejectLogs', id);
+                    this.showToast('Catatan reject dihapus.');
                 },
 
-                toggleProductionItem(id) {
-                    if (this.isItemSelectedForProduction(id)) {
-                        this.selectedProductionIds = this.selectedProductionIds.filter(x => x !== id);
-                    } else {
-                        this.selectedProductionIds = [...this.selectedProductionIds, id];
-                    }
+                async deleteSampleLog(id) {
+                    this.sampleLogs = (this.sampleLogs || []).filter(s => s.id !== id);
+                    await this.removeDoc('sampleLogs', id);
+                    this.showToast('Catatan sampel QC dihapus.');
                 },
 
-                selectAllProductionItems() {
-                    this.selectedProductionIds = this.lowStockItems.map(it => it.id);
-                },
-
-                getCustomProductionQty(item) {
-                    if (this.customProductionQtyMap[item.id] !== undefined) {
-                        return this.customProductionQtyMap[item.id];
-                    }
-                    const def = Math.max(1, this.roundQty((this.getItemMinBuffer(item) * 2) - Number(item.stock)));
-                    return def;
-                },
-
-                setCustomProductionQty(id, val) {
-                    const num = Number(val);
-                    if (num > 0) this.customProductionQtyMap[id] = this.roundQty(num);
-                },
-
-                async scheduleSelectedPriorityItems() {
-                    const targetDate = this.productionPlanDate || getLocalDateStr();
-                    let added = 0;
-                    for (const id of this.selectedProductionIds) {
-                        const item = this.getItemById(id);
-                        if (!item) continue;
-                        const schId = 'SCH-' + Date.now() + '-' + Math.floor(Math.random() * 100);
-                        const entry = {
-                            id: schId,
-                            date: targetDate,
-                            shift: 'Shift Pagi (06:00 - 14:00)',
-                            itemId: item.id,
-                            qty: this.getCustomProductionQty(item),
-                            pic: 'Kepala Dapur CK',
-                            notes: 'Prioritas Buffer Stok',
-                            status: 'PLANNED',
-                            createdAt: new Date().toISOString()
-                        };
-                        this.productionSchedules = [...this.productionSchedules, entry];
-                        await this.persistDoc('productionSchedules', schId, entry);
-                        added++;
-                    }
-                    this.selectedCalendarDate = targetDate;
-                    this.selectedProductionIds = [];
-                    this.showToast(`${added} item dimasukkan ke Kalender Jadwal Produksi (${this.formatDate(targetDate)}).`);
-                },
-
-                openBatchProductionModal() {
-                    this.batchProductionRef = 'PROD-BATCH-' + getLocalDateStr().replace(/-/g, '');
-                    this.batchProductionItems = this.selectedProductionIds
-                        .map(id => this.getItemById(id))
-                        .filter(Boolean)
-                        .map(it => ({ itemId: it.id, qty: this.getCustomProductionQty(it) }));
-                    this.showBatchProductionModal = true;
-                },
-
-                async submitBatchProduction() {
-                    for (const row of this.batchProductionItems) {
-                        if (Number(row.qty) > 0) {
-                            await this.recordStockMutation(row.itemId, Number(row.qty), this.batchProductionRef);
-                        }
-                    }
-                    this.showBatchProductionModal = false;
-                    this.selectedProductionIds = [];
-                    this.showToast('Hasil produksi batch berhasil ditambahkan ke stok ready!');
-                },
-
-                // ================= INLINE BUFFER EDIT =================
-                startInlineEditBuffer(item) {
-                    this.inlineEditBufferId = item.id;
-                    this.inlineEditBufferValue = this.getItemMinBuffer(item);
-                },
-
-                async saveInlineBuffer(item) {
-                    const val = Math.max(0, Number(this.inlineEditBufferValue || 0));
-                    const updated = { ...item, minStock: val };
-                    this.inventory = this.inventory.map(it => it.id === item.id ? updated : it);
-                    await this.persistDoc('inventory', item.id, updated);
-                    this.inlineEditBufferId = '';
-                    this.showToast(`Min. Buffer ${item.name} diperbarui menjadi ${val} ${item.unit}.`);
-                },
-
-                // ================= AUDIT & SUPER ADMIN =================
-                resetStockCardFilter() {
-                    this.stockCardFilter = { startDate: '', endDate: '', category: '', itemId: '', txType: '', searchQuery: '' };
-                    this.stockCardViewMode = 'summary';
-                },
-
-                confirmDeleteFilteredStockCardLogs() {
-                    const count = this.filteredStockCardLogs.length;
-                    if (count === 0) return;
-                    this.openConfirm(
-                        'Hapus Riwayat Kartu Stok',
-                        `Hapus ${count} baris riwayat mutasi kartu stok yang sedang tampil?`,
-                        async () => {
-                            const idsToRemove = new Set(this.filteredStockCardLogs.map(l => l.id));
-                            this.stockCardLogs = this.stockCardLogs.filter(l => !idsToRemove.has(l.id));
-                            for (const id of idsToRemove) {
-                                await this.removeDoc('stockCardLogs', id);
-                            }
-                            this.showToast(`${count} log kartu stok berhasil dihapus.`);
-                        }
-                    );
-                },
-
-                deleteRejectLog(id) {
-                    this.openConfirm('Hapus Catatan Reject', 'Hapus catatan reject ini dari riwayat?', async () => {
-                        this.rejectLogs = this.rejectLogs.filter(r => r.id !== id);
-                        await this.removeDoc('rejectLogs', id);
-                        this.showToast('Catatan reject dihapus.');
-                    });
-                },
-
-                deleteSampleLog(id) {
-                    this.openConfirm('Hapus Catatan Sampel', 'Hapus catatan sampel QC ini?', async () => {
-                        this.sampleLogs = this.sampleLogs.filter(s => s.id !== id);
-                        await this.removeDoc('sampleLogs', id);
-                        this.showToast('Catatan sampel dihapus.');
-                    });
-                },
-
+                // ================= SUPER ADMIN & MASTER DATA =================
                 initSuperAdminInventoryForms() {
                     const map = {};
                     for (const it of this.uniqueInventory) {
                         map[it.id] = Number(it.stock || 0);
                     }
                     this.physicalStockMap = map;
-                    this.pinForm = { ...this.accessPins };
-                    this.ckProfileForm = { ...this.ckProfile };
-                    this.brandingForm = { ...this.branding };
                 },
 
                 getOpnameDiff(item) {
-                    const rawPhys = this.physicalStockMap[item.id];
-                    const phys = (rawPhys === '' || rawPhys === null || rawPhys === undefined || isNaN(Number(rawPhys)))
-                        ? Number(item.stock || 0)
-                        : Number(rawPhys);
+                    const raw = this.physicalStockMap[item.id];
+                    if (raw === '' || raw === null || raw === undefined) return 0;
+                    const phys = Number(raw);
+                    if (!Number.isFinite(phys)) return 0;
                     return this.roundQty(phys - Number(item.stock || 0));
                 },
 
                 confirmApplyStockOpname() {
+                    const diffItems = this.uniqueInventory.filter(it => this.getOpnameDiff(it) !== 0);
+                    if (diffItems.length === 0) return;
                     this.openConfirm(
                         'Terapkan Hasil Stock Opname',
-                        'Selisih antara stok fisik dan stok sistem akan langsung menyesuaikan saldo inventori serta dicatat ke Kartu Stok. Lanjutkan?',
+                        `Terdapat ${diffItems.length} item dengan selisih stok fisik. Terapkan penyesuaian ke saldo gudang CK dan Kartu Stok?`,
                         async () => {
-                            const ref = 'OPNAME-' + getLocalDateStr().replace(/-/g, '') + (this.superAdminInvNote ? ` (${this.superAdminInvNote})` : '');
-                            let adjusted = 0;
-                            for (const it of this.uniqueInventory) {
+                            const ref = 'OPNAME-' + new Date().toISOString().slice(0, 10).replace(/-/g, '');
+                            for (const it of diffItems) {
                                 const diff = this.getOpnameDiff(it);
-                                if (diff !== 0) {
-                                    await this.recordStockMutation(it.id, diff, ref);
-                                    adjusted++;
-                                }
+                                await this.recordStockMutation(it.id, diff, ref);
                             }
                             this.initSuperAdminInventoryForms();
-                            this.showToast(`Stock Opname selesai diterapkan (${adjusted} item disesuaikan).`);
+                            this.showToast(`Stock opname untuk ${diffItems.length} item berhasil diterapkan!`);
                         }
                     );
                 },
@@ -4467,7 +4598,15 @@
                 openAddItemModal() {
                     this.isEditingItem = false;
                     this.editingItemId = '';
-                    this.newItemForm = { name: '', category: this.categories[0] || 'Bahan Baku Fresh', stock: 0, minStock: 10, unit: 'kg', altUnit: '', conversionFactor: 0 };
+                    this.newItemForm = {
+                        name: '',
+                        category: this.categories[0] || 'Bahan Baku Fresh',
+                        stock: 0,
+                        minStock: 10,
+                        unit: 'kg',
+                        altUnit: '',
+                        conversionFactor: 0
+                    };
                     this.showAddItemModal = true;
                 },
 
@@ -4475,8 +4614,8 @@
                     this.isEditingItem = true;
                     this.editingItemId = it.id;
                     this.newItemForm = {
-                        name: it.name,
-                        category: it.category,
+                        name: it.name || '',
+                        category: it.category || (this.categories[0] || 'Bahan Baku Fresh'),
                         stock: Number(it.stock || 0),
                         minStock: Number(it.minStock || 0),
                         unit: it.unit || 'kg',
@@ -4492,58 +4631,68 @@
                 },
 
                 async saveItemForm() {
-                    if (!(this.newItemForm.name || '').trim()) {
-                        this.showToast('Nama produk wajib diisi.');
+                    const name = (this.newItemForm.name || '').trim();
+                    const unit = (this.newItemForm.unit || 'pcs').trim();
+                    if (!name) {
+                        this.showToast('Nama item produk wajib diisi.');
                         return;
                     }
+                    const stockVal = Math.max(0, this.roundQty(this.newItemForm.stock));
+                    const minVal = Math.max(0, this.roundQty(this.newItemForm.minStock));
+                    const convVal = Math.max(0, this.roundQty(this.newItemForm.conversionFactor));
+
                     if (this.isEditingItem && this.editingItemId) {
                         const existing = this.getItemById(this.editingItemId);
                         if (!existing) {
-                            this.showToast('Data produk tidak ditemukan.');
-                            this.closeItemModal();
+                            this.showToast('Data item tidak ditemukan.');
                             return;
                         }
                         const updated = {
                             ...existing,
-                            name: this.newItemForm.name.trim(),
+                            name,
                             category: this.newItemForm.category,
-                            stock: this.roundQty(this.newItemForm.stock),
-                            minStock: this.roundQty(this.newItemForm.minStock),
-                            unit: this.newItemForm.unit.trim() || 'kg',
+                            stock: stockVal,
+                            minStock: minVal,
+                            unit,
                             altUnit: (this.newItemForm.altUnit || '').trim(),
-                            conversionFactor: Number(this.newItemForm.conversionFactor || 0)
+                            conversionFactor: convVal
                         };
-                        this.inventory = this.inventory.map(it => it.id === existing.id ? updated : it);
-                        this.physicalStockMap[existing.id] = updated.stock;
+                        this.inventory = this.inventory.map(i => i.id === existing.id ? updated : i);
+                        this.physicalStockMap = { ...this.physicalStockMap, [existing.id]: stockVal };
                         await this.persistDoc('inventory', existing.id, updated);
-                        this.showToast('Produk SKU berhasil diperbarui.');
+                        this.showToast(`Produk "${name}" berhasil diperbarui.`);
                     } else {
-                        const newId = 'SKU-' + String(Date.now()).slice(-6);
-                        const newItem = {
+                        const nextNum = this.uniqueInventory.length + 1;
+                        const newId = 'SKU-' + String(nextNum).padStart(3, '0') + '-' + String(Math.floor(10 + Math.random() * 89));
+                        const payload = {
                             id: newId,
                             sku: newId,
-                            name: this.newItemForm.name.trim(),
+                            name,
                             category: this.newItemForm.category,
-                            stock: this.roundQty(this.newItemForm.stock),
-                            minStock: this.roundQty(this.newItemForm.minStock),
-                            unit: this.newItemForm.unit.trim() || 'kg',
+                            stock: stockVal,
+                            minStock: minVal,
+                            unit,
                             altUnit: (this.newItemForm.altUnit || '').trim(),
-                            conversionFactor: Number(this.newItemForm.conversionFactor || 0)
+                            conversionFactor: convVal
                         };
-                        this.inventory = [...this.inventory, newItem];
-                        this.physicalStockMap[newId] = newItem.stock;
-                        await this.persistDoc('inventory', newId, newItem);
-                        this.showToast('Produk SKU baru berhasil ditambahkan.');
+                        this.inventory = [...this.inventory, payload];
+                        this.physicalStockMap = { ...this.physicalStockMap, [newId]: stockVal };
+                        await this.persistDoc('inventory', newId, payload);
+                        this.showToast(`Produk baru "${name}" berhasil ditambahkan.`);
                     }
                     this.closeItemModal();
                 },
 
                 confirmDeleteInventoryItem(it) {
-                    this.openConfirm('Hapus Produk SKU', `Hapus produk "${it.name}" dari master katalog?`, async () => {
-                        this.inventory = this.inventory.filter(x => x.id !== it.id);
-                        await this.removeDoc('inventory', it.id);
-                        this.showToast('Produk SKU dihapus.');
-                    });
+                    this.openConfirm(
+                        'Hapus Produk SKU',
+                        `Hapus "${it.name}" (${it.sku || it.id}) dari Master Katalog?`,
+                        async () => {
+                            this.inventory = this.inventory.filter(i => i.id !== it.id);
+                            await this.removeDoc('inventory', it.id);
+                            this.showToast('Produk dihapus dari katalog.');
+                        }
+                    );
                 },
 
                 openCategoryModal() {
@@ -4553,7 +4702,12 @@
 
                 async addNewCategory() {
                     const name = (this.newCategoryName || '').trim();
-                    if (!name || this.categories.includes(name)) return;
+                    if (!name) return;
+                    const exists = this.categories.some(c => c.toLowerCase() === name.toLowerCase());
+                    if (exists) {
+                        this.showToast('Nama kategori tersebut sudah ada.');
+                        return;
+                    }
                     this.categories = [...this.categories, name];
                     this.newCategoryName = '';
                     await this.persistDoc('settings', 'categories', { list: this.categories });
@@ -4561,6 +4715,10 @@
                 },
 
                 async deleteCategory(cat) {
+                    if (this.categories.length <= 1) {
+                        this.showToast('Minimal harus tersisa 1 kategori.');
+                        return;
+                    }
                     this.categories = this.categories.filter(c => c !== cat);
                     await this.persistDoc('settings', 'categories', { list: this.categories });
                 },
@@ -4572,17 +4730,30 @@
 
                 async saveAdminEditedPO() {
                     if (!this.adminEditingPO) return;
+                    const mergedMap = new Map();
+                    for (const it of (this.adminEditingPO.items || [])) {
+                        const q = this.roundQty(it.qty);
+                        if (it.itemId && q > 0) {
+                            mergedMap.set(it.itemId, this.roundQty((mergedMap.get(it.itemId) || 0) + q));
+                        }
+                    }
+                    const cleanItems = Array.from(mergedMap.entries()).map(([itemId, qty]) => ({ itemId, qty }));
+                    if (cleanItems.length === 0) {
+                        this.showToast('Minimal harus ada 1 item valid pada PO.');
+                        return;
+                    }
+                    this.adminEditingPO.items = cleanItems;
                     this.pos = this.pos.map(p => p.id === this.adminEditingPO.id ? this.adminEditingPO : p);
                     await this.persistDoc('pos', this.adminEditingPO.id, this.adminEditingPO);
                     this.showAdminEditPOModal = false;
-                    this.showToast('Dokumen PO berhasil dikoreksi.');
+                    this.showToast(`Dokumen ${this.adminEditingPO.id} diperbarui.`);
                 },
 
                 confirmDeletePO(po) {
-                    this.openConfirm('Hapus Purchase Order', `Hapus dokumen ${po.id}?`, async () => {
+                    this.openConfirm('Hapus Purchase Order', `Hapus dokumen ${po.id} secara permanen?`, async () => {
                         this.pos = this.pos.filter(p => p.id !== po.id);
                         await this.removeDoc('pos', po.id);
-                        this.showToast('Dokumen PO dihapus.');
+                        this.showToast(`Dokumen ${po.id} dihapus.`);
                     });
                 },
 
@@ -4596,20 +4767,20 @@
                     this.deliveryNotes = this.deliveryNotes.map(s => s.id === this.adminEditingSJ.id ? this.adminEditingSJ : s);
                     await this.persistDoc('deliveryNotes', this.adminEditingSJ.id, this.adminEditingSJ);
                     this.showAdminEditSJModal = false;
-                    this.showToast('Dokumen Surat Jalan berhasil dikoreksi.');
+                    this.showToast(`Surat Jalan ${this.adminEditingSJ.id} diperbarui.`);
                 },
 
                 confirmDeleteSJ(sj) {
-                    this.openConfirm('Hapus Surat Jalan', `Hapus dokumen ${sj.id}?`, async () => {
+                    this.openConfirm('Hapus Surat Jalan', `Hapus dokumen Surat Jalan ${sj.id}?`, async () => {
                         this.deliveryNotes = this.deliveryNotes.filter(s => s.id !== sj.id);
                         await this.removeDoc('deliveryNotes', sj.id);
-                        this.showToast('Dokumen Surat Jalan dihapus.');
+                        this.showToast(`Surat Jalan ${sj.id} dihapus.`);
                     });
                 },
 
                 openOutletModal() {
                     this.isEditingOutlet = false;
-                    this.outletForm = { id: 'OUT-' + String(this.outlets.length + 1).padStart(2, '0'), name: '', address: '', phone: '' };
+                    this.outletForm = { id: 'OUT-0' + (this.outlets.length + 1), name: '', address: '', phone: '' };
                     this.showOutletModal = true;
                 },
 
@@ -4620,23 +4791,36 @@
                 },
 
                 async saveOutletForm() {
-                    if (!this.outletForm.id || !this.outletForm.name) {
+                    const cleanId = (this.outletForm.id || '').trim().toUpperCase();
+                    const cleanName = (this.outletForm.name || '').trim();
+                    if (!cleanId || !cleanName) {
                         this.showToast('Kode dan Nama Outlet wajib diisi.');
                         return;
                     }
+                    const payload = {
+                        ...this.outletForm,
+                        id: cleanId,
+                        name: cleanName,
+                        address: (this.outletForm.address || '').trim(),
+                        phone: (this.outletForm.phone || '').trim()
+                    };
                     if (this.isEditingOutlet) {
-                        this.outlets = this.outlets.map(o => o.id === this.outletForm.id ? { ...this.outletForm } : o);
+                        this.outlets = this.outlets.map(o => o.id === cleanId ? payload : o);
                     } else {
-                        this.outlets = [...this.outlets, { ...this.outletForm }];
+                        if (this.outlets.some(o => o.id.toUpperCase() === cleanId)) {
+                            this.showToast(`Kode outlet ${cleanId} sudah digunakan.`);
+                            return;
+                        }
+                        this.outlets = [...this.outlets, payload];
                     }
-                    await this.persistDoc('outlets', this.outletForm.id, this.outletForm);
+                    await this.persistDoc('outlets', cleanId, payload);
                     this.showOutletModal = false;
                     this.showToast('Data cabang outlet berhasil disimpan.');
                 },
 
                 confirmDeleteOutlet(out) {
-                    if ((this.outlets || []).length <= 1) {
-                        this.showToast('Minimal harus tersisa 1 cabang outlet aktif.');
+                    if (this.outlets.length <= 1) {
+                        this.showToast('Minimal harus tersisa 1 cabang outlet.');
                         return;
                     }
                     this.openConfirm('Hapus Cabang Outlet', `Hapus cabang "${out.name}"?`, async () => {
@@ -4653,6 +4837,10 @@
                 },
 
                 async saveAccessPins() {
+                    if (!this.pinForm.resto || !this.pinForm.ck || !this.pinForm.superadmin) {
+                        this.showToast('Semua PIN divisi tidak boleh kosong.');
+                        return;
+                    }
                     this.accessPins = { ...this.pinForm };
                     await this.persistDoc('settings', 'accessPins', this.accessPins);
                     this.showToast('PIN otorisasi berhasil diperbarui.');
@@ -4661,11 +4849,11 @@
                 async saveCKProfile() {
                     this.ckProfile = { ...this.ckProfileForm };
                     await this.persistDoc('settings', 'ckProfile', this.ckProfile);
-                    this.showToast('Profil Central Kitchen berhasil disimpan.');
+                    this.showToast('Profil Central Kitchen disimpan.');
                 },
 
-                handleBrandingImageUpload(event, type) {
-                    const file = event.target.files?.[0];
+                handleBrandingImageUpload(event, target) {
+                    const file = event.target?.files?.[0];
                     if (!file) return;
                     if (file.size > 750 * 1024) {
                         this.showToast('Ukuran gambar maksimal 750 KB.');
@@ -4673,8 +4861,13 @@
                     }
                     const reader = new FileReader();
                     reader.onload = (e) => {
-                        if (type === 'logo') this.brandingForm.logoUrl = e.target.result;
-                        else this.brandingForm.bannerUrl = e.target.result;
+                        if (target === 'logo') {
+                            this.brandingForm.logoUrl = e.target.result;
+                            this.branding.logoUrl = e.target.result;
+                        } else {
+                            this.brandingForm.bannerUrl = e.target.result;
+                            this.branding.bannerUrl = e.target.result;
+                        }
                     };
                     reader.readAsDataURL(file);
                 },
@@ -4682,10 +4875,27 @@
                 async saveBrandingSettings() {
                     this.branding = { ...this.brandingForm };
                     await this.persistDoc('settings', 'branding', this.branding);
-                    this.showToast('Logo & Banner branding berhasil disimpan.');
+                    this.showToast('Logo & Banner branding disimpan.');
                 },
 
-                // ================= PRINT & CSV EXPORTS =================
+                // ================= PRINT & EXPORT =================
+                resetStockCardFilter() {
+                    this.stockCardFilter = { startDate: '', endDate: '', category: '', itemId: '', txType: '', searchQuery: '' };
+                },
+
+                confirmDeleteFilteredStockCardLogs() {
+                    const targets = this.filteredStockCardLogs;
+                    if (targets.length === 0) return;
+                    this.openConfirm('Hapus Log Kartu Stok', `Hapus ${targets.length} baris log kartu stok yang sedang ditampilkan?`, async () => {
+                        const targetIds = new Set(targets.map(t => t.id));
+                        this.stockCardLogs = this.stockCardLogs.filter(l => !targetIds.has(l.id));
+                        for (const id of targetIds) {
+                            await this.removeDoc('stockCardLogs', id);
+                        }
+                        this.showToast(`${targetIds.size} log kartu stok dihapus.`);
+                    });
+                },
+
                 openPrintSJModal(sj) {
                     this.isPrintingChecklist = false;
                     this.isPrintingProductionPlan = false;
@@ -4700,18 +4910,17 @@
                     this.isPrintingProductionPlan = false;
                     this.isPrintingStockCard = false;
                     this.selectedSJForPrint = {
-                        id: 'PICK-' + this.activePOForProcess.id,
+                        id: 'CHK-' + this.activePOForProcess.id,
                         poId: this.activePOForProcess.id,
                         outletId: this.activePOForProcess.outletId,
                         dispatchTime: new Date().toISOString(),
                         courierType: this.dispatchForm.courierType,
                         driverName: this.dispatchForm.driverName,
                         plateOrResi: this.dispatchForm.plateOrResi,
-                        senderName: this.dispatchForm.senderName || 'Petugas Gudang CK',
-                        items: this.processItems.map(it => ({
-                            itemId: it.itemId,
-                            qtyRequested: it.qtyRequested,
-                            qtyShipped: it.qtyShipped,
+                        senderName: this.dispatchForm.senderName || 'Picker CK',
+                        items: this.processItems.map(r => ({
+                            itemId: r.itemId,
+                            qtyShipped: r.qtyShipped,
                             qtyReceived: null
                         }))
                     };
@@ -4723,51 +4932,35 @@
                     this.isPrintingProductionPlan = true;
                     this.isPrintingStockCard = false;
                     this.selectedSJForPrint = {
-                        id: 'PLAN-' + (this.productionPlanDate || getLocalDateStr()).replace(/-/g, ''),
-                        poId: 'Rencana Produksi Buffer CK',
-                        outletId: 'Dapur Produksi Central Kitchen',
+                        id: 'PLAN-' + getLocalDateStr(),
+                        poId: 'Rencana Produksi Prioritas',
+                        outletId: 'Central Kitchen',
                         dispatchTime: new Date().toISOString(),
-                        courierType: 'Internal Production',
-                        driverName: 'Kepala Produksi',
-                        plateOrResi: this.formatDateWithDay(this.productionPlanDate),
-                        senderName: 'Admin CK',
+                        senderName: 'Kepala Dapur CK',
                         items: this.orderedLowStockItems.map(it => ({
                             itemId: it.id,
-                            qtyRequested: this.getCustomProductionQty(it),
                             qtyShipped: this.getCustomProductionQty(it),
-                            qtyReceived: null,
-                            note: `Sisa: ${this.formatQty(it.stock)} | Buffer: ${this.formatQty(this.getItemMinBuffer(it))}`
+                            note: `Stok: ${this.formatQty(it.stock)} | Buffer: ${this.formatQty(this.getItemMinBuffer(it))}`
                         }))
                     };
                     this.showPrintSJModal = true;
                 },
 
                 printStockCardReport() {
-                    const logs = this.filteredStockCardLogs.slice(0, 60);
-                    if (logs.length === 0) {
-                        this.showToast('Tidak ada data mutasi kartu stok untuk dicetak.');
-                        return;
-                    }
                     this.isPrintingChecklist = false;
                     this.isPrintingProductionPlan = true;
                     this.isPrintingStockCard = true;
-                    const selectedItemLabel = this.stockCardFilter.itemId ? this.getItemName(this.stockCardFilter.itemId) : 'Semua Produk SKU';
                     this.selectedSJForPrint = {
-                        id: 'KARTU-STOK-' + getLocalDateStr().replace(/-/g, ''),
-                        poId: `Laporan Kartu Stok (${selectedItemLabel})`,
+                        id: 'KARTU-STOK-' + getLocalDateStr(),
+                        poId: 'Laporan Mutasi Kartu Stok CK',
                         outletId: 'Gudang Central Kitchen',
                         dispatchTime: new Date().toISOString(),
-                        courierType: 'Audit Inventory',
-                        driverName: 'Admin CK',
-                        plateOrResi: `${logs.length} Mutasi`,
-                        senderName: 'Inventory Controller',
-                        items: logs.map(l => ({
+                        senderName: 'Admin Gudang CK',
+                        items: this.filteredStockCardLogs.slice(0, 80).map(l => ({
                             itemId: l.itemId,
                             subInfo: `${this.formatDateTime(l.timestamp)} • ${this.getStockTxMeta(l).label}`,
-                            qtyRequested: Math.abs(Number(l.qty || 0)),
-                            qtyShipped: Number(l.qty || 0),
-                            qtyReceived: Number(l.balanceAfter || 0),
-                            note: `${this.formatQty(this.getStockBeforeMutation(l))} → ${this.formatQty(l.balanceAfter)} ${l.unit || ''} (${l.refNo})`
+                            qtyShipped: l.qty,
+                            note: `${this.formatQty(this.getStockBeforeMutation(l))} → ${this.formatQty(l.balanceAfter)} (${l.refNo || '-'})`
                         }))
                     };
                     this.showPrintSJModal = true;
@@ -4778,20 +4971,15 @@
                     this.isPrintingProductionPlan = true;
                     this.isPrintingStockCard = false;
                     this.selectedSJForPrint = {
-                        id: 'SAMPEL-QC-' + getLocalDateStr().replace(/-/g, ''),
+                        id: 'SAMPEL-QC-' + getLocalDateStr(),
                         poId: 'Laporan Sampel Quality Control',
-                        outletId: 'Laboratorium / QC Central Kitchen',
+                        outletId: 'QC Central Kitchen',
                         dispatchTime: new Date().toISOString(),
-                        courierType: 'QC Sampling',
-                        driverName: 'Staff QC',
-                        plateOrResi: '-',
-                        senderName: 'Admin CK',
+                        senderName: 'Tim QC CK',
                         items: (this.sampleLogs || []).map(s => ({
-                            itemId: s.itemId,
-                            qtyRequested: s.qty,
+                            itemId: s.itemName,
                             qtyShipped: s.qty,
-                            qtyReceived: s.qty,
-                            note: `${s.batchNo} - ${s.notes || ''}`
+                            note: `${s.batchNo} • ${s.notes || '-'}`
                         }))
                     };
                     this.showPrintSJModal = true;
@@ -4799,6 +4987,10 @@
 
                 closePrintModal() {
                     this.showPrintSJModal = false;
+                    this.selectedSJForPrint = null;
+                    this.isPrintingChecklist = false;
+                    this.isPrintingProductionPlan = false;
+                    this.isPrintingStockCard = false;
                 },
 
                 triggerPrint() {
@@ -4806,48 +4998,49 @@
                 },
 
                 downloadCSV(filename, rows) {
-                    const csvContent = 'data:text/csv;charset=utf-8,' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-                    const link = document.createElement('a');
-                    link.setAttribute('href', encodeURI(csvContent));
-                    link.setAttribute('download', filename);
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                },
-
-                exportProductionHistoryExcel() {
-                    const rows = [['Waktu Produksi', 'No. Batch', 'Produk', 'Jumlah Masuk', 'Satuan', 'Saldo Akhir']];
-                    this.filteredProductionLogs.forEach(l => {
-                        rows.push([this.formatDateTime(l.timestamp), l.refNo, l.itemName, l.qty, l.unit, l.balanceAfter]);
-                    });
-                    this.downloadCSV(`Riwayat_Produksi_CK_${getLocalDateStr()}.csv`, rows);
+                    const csvContent = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+                    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
                 },
 
                 exportStockCardToExcel() {
-                    const rows = [['Waktu Mutasi', 'Kode SKU', 'Produk', 'Jenis Transaksi', 'No. Dokumen / Ref', 'Stok Awal', 'Masuk (+)', 'Keluar (-)', 'Saldo Akhir', 'Satuan']];
-                    this.filteredStockCardLogs.forEach(l => {
-                        const q = Number(l.qty || 0);
+                    const rows = [['Waktu', 'Kategori', 'Produk', 'Jenis Mutasi', 'No. Dokumen', 'Stok Awal', 'Mutasi', 'Saldo Akhir', 'Satuan']];
+                    for (const l of this.filteredStockCardLogs) {
                         rows.push([
                             this.formatDateTime(l.timestamp),
-                            l.itemId,
+                            this.getItemById(l.itemId)?.category || '-',
                             l.itemName,
                             this.getStockTxMeta(l).label,
                             l.refNo,
                             this.getStockBeforeMutation(l),
-                            q > 0 ? q : 0,
-                            q < 0 ? Math.abs(q) : 0,
+                            l.qty,
                             l.balanceAfter,
-                            l.unit
+                            l.unit || ''
                         ]);
-                    });
+                    }
                     this.downloadCSV(`Kartu_Stok_CK_${getLocalDateStr()}.csv`, rows);
+                },
+
+                exportProductionHistoryExcel() {
+                    const rows = [['Waktu Produksi', 'No. Batch', 'Produk', 'Jumlah Masuk', 'Saldo Akhir', 'Satuan']];
+                    for (const l of this.filteredProductionLogs) {
+                        rows.push([this.formatDateTime(l.timestamp), l.refNo, l.itemName, l.qty, l.balanceAfter, l.unit || '']);
+                    }
+                    this.downloadCSV(`Riwayat_Produksi_CK_${getLocalDateStr()}.csv`, rows);
                 },
 
                 exportSuperAdminOpnameExcel() {
                     const rows = [['SKU', 'Nama Produk', 'Kategori', 'Stok Sistem', 'Hitung Fisik', 'Selisih', 'Satuan']];
-                    this.uniqueInventory.forEach(it => {
+                    for (const it of this.filteredSuperAdminInventory) {
                         rows.push([it.sku || it.id, it.name, it.category, it.stock, this.physicalStockMap[it.id] ?? it.stock, this.getOpnameDiff(it), it.unit]);
-                    });
+                    }
                     this.downloadCSV(`Stock_Opname_CK_${getLocalDateStr()}.csv`, rows);
                 }
             };
