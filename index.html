@@ -949,7 +949,7 @@
                             <i class="fa-solid fa-fire-burner"></i> Catat Produksi Olahan
                         </button>
                         <button @click="openPoultryProductionModal()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-4 py-2.5 rounded-xl font-extrabold text-xs shadow transition flex items-center gap-2">
-                            <i class="fa-solid fa-drumstick-bite"></i> Produksi Unggas (INV-04 / Potong)
+                            <i class="fa-solid fa-drumstick-bite"></i> Produksi Unggas &amp; Ayam Utuh
                         </button>
                     </div>
                 </div>
@@ -1685,6 +1685,9 @@
                     <div class="bg-white rounded-3xl shadow-card border border-slate-200/80 overflow-hidden">
                         <div class="px-5 py-4 border-b bg-slate-50 font-extrabold text-sm text-slate-900">Dokumen Purchase Order (PO)</div>
                         <div class="divide-y divide-slate-100 max-h-96 overflow-y-auto text-xs">
+                            <template x-if="(pos || []).length === 0">
+                                <div class="p-6 text-center text-slate-400">Belum ada dokumen PO.</div>
+                            </template>
                             <template x-for="po in pos" :key="po.id">
                                 <div class="p-3.5 flex items-center justify-between gap-2 hover:bg-slate-50">
                                     <div>
@@ -1702,6 +1705,9 @@
                     <div class="bg-white rounded-3xl shadow-card border border-slate-200/80 overflow-hidden">
                         <div class="px-5 py-4 border-b bg-slate-50 font-extrabold text-sm text-slate-900">Dokumen Surat Jalan (SJ)</div>
                         <div class="divide-y divide-slate-100 max-h-96 overflow-y-auto text-xs">
+                            <template x-if="(deliveryNotes || []).length === 0">
+                                <div class="p-6 text-center text-slate-400">Belum ada dokumen Surat Jalan.</div>
+                            </template>
                             <template x-for="sj in deliveryNotes" :key="sj.id">
                                 <div class="p-3.5 flex items-center justify-between gap-2 hover:bg-slate-50">
                                     <div>
@@ -1762,6 +1768,10 @@
                             <div class="grid grid-cols-2 gap-2">
                                 <div><label class="block font-bold mb-1">Upload Logo (Max 750KB)</label><input type="file" accept="image/*" @change="handleBrandingImageUpload($event, 'logo')" class="w-full text-[11px]"></div>
                                 <div><label class="block font-bold mb-1">Upload Banner (Max 750KB)</label><input type="file" accept="image/*" @change="handleBrandingImageUpload($event, 'banner')" class="w-full text-[11px]"></div>
+                            </div>
+                            <div x-show="brandingForm.logoUrl || brandingForm.bannerUrl" class="flex flex-wrap gap-2 pt-1">
+                                <button type="button" x-show="brandingForm.logoUrl" @click="brandingForm.logoUrl = ''" class="px-2.5 py-1 bg-rose-50 text-rose-700 border border-rose-200 rounded-lg font-bold text-[11px]">Hapus Logo</button>
+                                <button type="button" x-show="brandingForm.bannerUrl" @click="brandingForm.bannerUrl = ''" class="px-2.5 py-1 bg-rose-50 text-rose-700 border border-rose-200 rounded-lg font-bold text-[11px]">Hapus Banner</button>
                             </div>
                         </div>
                         <div class="flex gap-2">
@@ -2027,21 +2037,22 @@
     <div x-show="showPoultryProductionModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print" x-cloak>
         <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200">
             <div class="bg-amber-700 text-white p-4 flex justify-between items-center">
-                <h3 class="font-bold text-base"><i class="fa-solid fa-drumstick-bite mr-2"></i> Catat Produksi Unggas (INV-04 Ayam Utuh / Potong)</h3>
+                <h3 class="font-bold text-base"><i class="fa-solid fa-drumstick-bite mr-2"></i> Catat Hasil Produksi Unggas &amp; Ayam Utuh</h3>
                 <button @click="showPoultryProductionModal = false" class="text-white text-lg font-bold">&times;</button>
             </div>
             <div class="p-6 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div>
-                        <label class="block font-bold mb-1">Jenis Unggas</label>
+                        <label class="block font-bold mb-1">Jenis Produksi Unggas</label>
                         <select x-model="poultrySplitForm.species" @change="onPoultrySpeciesChange()" class="w-full border rounded-xl p-2 font-bold">
-                            <option value="broiler">Ayam Boiler (INV-04)</option>
-                            <option value="bebek">Bebek Ungkep</option>
-                            <option value="pejantan">Ayam Pejantan</option>
+                            <option value="broiler">Ayam Boiler (Potong)</option>
+                            <option value="bebek">Bebek Ungkep (Potong)</option>
+                            <option value="pejantan">Ayam Pejantan (Potong)</option>
+                            <option value="ayam_utuh">Ayam Utuh (INV-04)</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Total Ekor Potong</label>
+                        <label class="block font-bold mb-1" x-text="poultrySplitForm.species === 'ayam_utuh' ? 'Jumlah Ayam Utuh Masuk' : 'Jumlah Ekor Produksi'"></label>
                         <input type="number" min="1" x-model.number="poultrySplitForm.totalWhole" @input="autoSplitPoultryHalves()" class="w-full border rounded-xl p-2 text-center font-extrabold">
                     </div>
                     <div>
@@ -2050,22 +2061,22 @@
                     </div>
                 </div>
 
-                <!-- Opsi Potong Stok Bahan Baku Ayam Utuh (INV-04) -->
-                <div class="p-3.5 rounded-2xl border border-amber-300 bg-amber-50/70 space-y-2">
+                <!-- Info Penambahan Stok Ayam Utuh (INV-04) - Tidak Memotong Bahan Baku -->
+                <div x-show="poultrySplitForm.species === 'ayam_utuh'" class="p-4 rounded-2xl border border-emerald-300 bg-emerald-50/80 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <label class="inline-flex items-center gap-2 font-extrabold text-amber-950 cursor-pointer">
-                            <input type="checkbox" x-model="poultrySplitForm.deductWholeStock" class="w-4 h-4 rounded text-amber-700">
-                            <span>Potong Stok Bahan Baku Ayam Utuh (<span class="font-mono text-red-700" x-text="getWholePoultryItem()?.sku || 'INV-04'"></span>)</span>
-                        </label>
-                        <span x-show="getWholePoultryItem()" class="px-2.5 py-0.5 rounded-full bg-white border border-amber-300 font-mono font-bold text-[11px] text-slate-800"
-                              x-text="'Stok ' + (getWholePoultryItem()?.name || 'Ayam Utuh') + ': ' + formatQty(getWholePoultryItem()?.stock || 0) + ' ' + (getWholePoultryItem()?.unit || 'ekor')"></span>
+                        <span class="font-extrabold text-emerald-950">
+                            <i class="fa-solid fa-circle-plus text-emerald-700 mr-1"></i>
+                            Masuk Stok Produksi: <span class="font-mono text-red-700" x-text="(getWholePoultryItem()?.sku || 'INV-04') + ' - ' + (getWholePoultryItem()?.name || 'Ayam Utuh')"></span>
+                        </span>
+                        <span x-show="getWholePoultryItem()" class="px-2.5 py-0.5 rounded-full bg-white border border-emerald-300 font-mono font-bold text-[11px] text-slate-800"
+                              x-text="'Stok Saat Ini: ' + formatQty(getWholePoultryItem()?.stock || 0) + ' ' + (getWholePoultryItem()?.unit || 'ekor')"></span>
                     </div>
-                    <p x-show="!getWholePoultryItem()" class="text-[11px] text-rose-700 font-semibold">
-                        <i class="fa-solid fa-circle-exclamation mr-1"></i> SKU <b>INV-04 (Ayam Utuh)</b> belum terdaftar di Master SKU. Tambahkan SKU berkode <b>INV-04</b> jika ingin pemotongan otomatis.
+                    <p class="text-[11px] text-emerald-900">
+                        Jumlah di atas akan langsung <b>menambah stok Ayam Utuh (INV-04)</b> sebagai hasil produksi tanpa memotong stok bahan baku.
                     </p>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div x-show="poultrySplitForm.species !== 'ayam_utuh'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="p-3 bg-slate-50 rounded-2xl border space-y-2">
                         <p class="font-extrabold text-slate-900" x-text="getPoultryPartLabel('dada')"></p>
                         <div class="grid grid-cols-3 gap-1.5 text-center">
@@ -2102,10 +2113,10 @@
                     </div>
                 </div>
                 <div class="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 space-y-1">
-                    <p><i class="fa-solid fa-circle-info mr-1"></i> Konversi standar: <b>1 ekor (INV-04)</b> menghasilkan <b>2 potong Dada</b> dan <b>2 potong Paha</b>.</p>
-                    <p>• Jika dicentang, stok bahan baku <b>INV-04 (Ayam Utuh)</b> otomatis berkurang sesuai Total Ekor Potong.</p>
-                    <p>• <b>Layak</b> masuk ke SKU utama (<span class="font-bold" x-text="getPoultryPartLabel('dada')"></span> &amp; <span class="font-bold" x-text="getPoultryPartLabel('paha')"></span>).</p>
-                    <p>• <b>Reject</b> langsung ditambahkan ke <b>SKU Reject yang sudah tersedia</b> di katalog.</p>
+                    <p><i class="fa-solid fa-circle-info mr-1"></i> <b>Catatan Stok:</b> Produksi Ayam Boiler, Bebek Ungkep, Ayam Pejantan, maupun Ayam Utuh <b>tidak memotong stok Ayam Utuh (INV-04)</b> di bahan baku.</p>
+                    <p x-show="poultrySplitForm.species !== 'ayam_utuh'">• Konversi standar potong: <b>1 ekor</b> menghasilkan <b>2 potong Dada</b> dan <b>2 potong Paha</b>.</p>
+                    <p x-show="poultrySplitForm.species !== 'ayam_utuh'">• <b>Layak</b> menambah stok SKU hasil produksi (<span class="font-bold" x-text="getPoultryPartLabel('dada')"></span> &amp; <span class="font-bold" x-text="getPoultryPartLabel('paha')"></span>).</p>
+                    <p x-show="poultrySplitForm.species !== 'ayam_utuh'">• <b>Reject</b> langsung ditambahkan ke <b>SKU Reject yang sudah tersedia</b> di katalog.</p>
                 </div>
             </div>
             <div class="bg-slate-50 p-4 border-t flex justify-end gap-2">
@@ -2820,7 +2831,7 @@
                 poultrySplitForm: {
                     species: 'broiler',
                     totalWhole: 20,
-                    deductWholeStock: true,
+                    deductWholeStock: false,
                     batchNo: '',
                     dadaGood: 40,
                     dadaSample: 0,
@@ -3261,7 +3272,11 @@
 
                 getDayName(iso) {
                     if (!iso) return '';
-                    const d = new Date(iso);
+                    const str = String(iso).trim();
+                    const ymdMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                    const d = ymdMatch
+                        ? new Date(Number(ymdMatch[1]), Number(ymdMatch[2]) - 1, Number(ymdMatch[3]))
+                        : new Date(str);
                     if (isNaN(d.getTime())) return '';
                     const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
                     return days[d.getDay()];
@@ -3430,7 +3445,11 @@
                 getLastProductionInfo(itemId) {
                     const target = this.getItemById(itemId);
                     const targetId = target ? target.id : itemId;
-                    const found = (this.stockCardLogs || []).find(l => (l.itemId === targetId || l.itemId === itemId) && (l.txType === 'PROD' || Number(l.qty) > 0));
+                    const targetSku = target ? (target.sku || '') : '';
+                    const found = (this.stockCardLogs || []).find(l => {
+                        const matchId = l.itemId === targetId || l.itemId === itemId || (targetSku && l.itemId === targetSku);
+                        return matchId && (l.txType === 'PROD' || Number(l.qty) > 0);
+                    });
                     if (!found) return null;
                     return { date: found.timestamp, batch: found.refNo };
                 },
@@ -3844,6 +3863,25 @@
                     }
                     this.isSubmittingPO = true;
                     try {
+                        // Gabungkan item yang sama jika diinput lebih dari satu baris
+                        const mergedMap = new Map();
+                        for (const r of validItems) {
+                            const inv = this.getItemById(r.itemId);
+                            const resolvedId = inv ? inv.id : r.itemId;
+                            const qtyVal = Number(r.qty);
+                            if (mergedMap.has(resolvedId)) {
+                                mergedMap.get(resolvedId).qty = Number((mergedMap.get(resolvedId).qty + qtyVal).toFixed(4));
+                            } else {
+                                mergedMap.set(resolvedId, {
+                                    itemId: resolvedId,
+                                    sku: this.getItemSkuCode(resolvedId),
+                                    itemName: this.getItemName(resolvedId),
+                                    unit: this.getItemUnit(resolvedId),
+                                    qty: qtyVal
+                                });
+                            }
+                        }
+
                         const poId = this.editingRestoPOId || ('PO-' + new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-' + Math.floor(100 + Math.random() * 900));
                         const existing = this.editingRestoPOId ? this.pos.find(p => p.id === this.editingRestoPOId) : null;
                         const payload = {
@@ -3854,17 +3892,7 @@
                             notes: (this.newPO.notes || '').trim(),
                             status: existing ? existing.status : 'PENDING',
                             sjId: existing ? (existing.sjId || '') : '',
-                            items: validItems.map(r => {
-                                const inv = this.getItemById(r.itemId);
-                                const resolvedId = inv ? inv.id : r.itemId;
-                                return {
-                                    itemId: resolvedId,
-                                    sku: this.getItemSkuCode(resolvedId),
-                                    itemName: this.getItemName(resolvedId),
-                                    unit: this.getItemUnit(resolvedId),
-                                    qty: Number(r.qty)
-                                };
-                            })
+                            items: Array.from(mergedMap.values())
                         };
 
                         const idx = this.pos.findIndex(p => p.id === poId);
@@ -3968,7 +3996,8 @@
                         const sjId = 'SJ-' + new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-' + Math.floor(100 + Math.random() * 900);
                         const nowIso = new Date().toISOString();
 
-                        const sjItems = [];
+                        // Gabungkan kuantitas per item jika ada item ganda (misalnya item PO + item ekstra yang sama)
+                        const consolidatedMap = new Map();
                         for (const pItem of shippedItems) {
                             const inv = this.getItemById(pItem.itemId);
                             const resolvedId = inv ? inv.id : pItem.itemId;
@@ -3977,19 +4006,29 @@
                             const unit = this.getItemUnit(resolvedId, pItem.unit);
                             const qtyShip = Number(pItem.qtyShipped);
 
-                            sjItems.push({
-                                itemId: resolvedId,
-                                sku: skuCode,
-                                itemName,
-                                unit,
-                                qtyRequested: Number(pItem.qtyRequested || 0),
-                                qtyShipped: qtyShip,
-                                qtyReceived: null,
-                                isExtra: !!pItem.isExtra
-                            });
+                            if (consolidatedMap.has(resolvedId)) {
+                                const prev = consolidatedMap.get(resolvedId);
+                                prev.qtyRequested = Number((prev.qtyRequested + Number(pItem.qtyRequested || 0)).toFixed(4));
+                                prev.qtyShipped = Number((prev.qtyShipped + qtyShip).toFixed(4));
+                            } else {
+                                consolidatedMap.set(resolvedId, {
+                                    itemId: resolvedId,
+                                    sku: skuCode,
+                                    itemName,
+                                    unit,
+                                    qtyRequested: Number(pItem.qtyRequested || 0),
+                                    qtyShipped: qtyShip,
+                                    qtyReceived: null,
+                                    isExtra: !!pItem.isExtra
+                                });
+                            }
+                        }
 
+                        const sjItems = Array.from(consolidatedMap.values());
+                        for (const sjItem of sjItems) {
+                            const inv = this.getItemById(sjItem.itemId);
                             if (inv) {
-                                const newStock = Math.max(0, Number((Number(inv.stock || 0) - qtyShip).toFixed(4)));
+                                const newStock = Math.max(0, Number((Number(inv.stock || 0) - sjItem.qtyShipped).toFixed(4)));
                                 inv.stock = newStock;
                                 await this.persistDoc('inventory', inv.id, inv);
                                 await this.recordStockCardEntry({
@@ -3997,7 +4036,7 @@
                                     itemName: inv.name,
                                     txType: 'SJ',
                                     refNo: sjId,
-                                    qty: -qtyShip,
+                                    qty: -sjItem.qtyShipped,
                                     unit: inv.unit,
                                     balanceAfter: newStock,
                                     notes: `Kirim ke ${this.getOutletName(po.outletId)} (${po.id})`
@@ -4401,22 +4440,11 @@
                 },
 
                 getWholePoultryItem() {
-                    const species = this.poultrySplitForm.species;
-                    if (species === 'broiler') {
-                        return this.getItemById('INV-04') ||
-                            this.uniqueInventory.find(i =>
-                                (i.sku || i.id || '').toLowerCase() === 'inv-04' ||
-                                ((i.name || '').toLowerCase().includes('ayam') && (i.name || '').toLowerCase().includes('utuh'))
-                            ) || null;
-                    }
-                    if (species === 'bebek') {
-                        return this.uniqueInventory.find(i =>
-                            (i.name || '').toLowerCase().includes('bebek') && (i.name || '').toLowerCase().includes('utuh')
+                    return this.getItemById('INV-04') ||
+                        this.uniqueInventory.find(i =>
+                            (i.sku || i.id || '').toLowerCase() === 'inv-04' ||
+                            ((i.name || '').toLowerCase().includes('ayam') && (i.name || '').toLowerCase().includes('utuh'))
                         ) || null;
-                    }
-                    return this.uniqueInventory.find(i =>
-                        (i.name || '').toLowerCase().includes('pejantan') && (i.name || '').toLowerCase().includes('utuh')
-                    ) || null;
                 },
 
                 openPoultryProductionModal() {
@@ -4424,7 +4452,7 @@
                     this.poultrySplitForm = {
                         species: 'broiler',
                         totalWhole: 20,
-                        deductWholeStock: true,
+                        deductWholeStock: false,
                         batchNo: 'POULTRY-' + new Date().toISOString().slice(2, 10).replace(/-/g, ''),
                         dadaGood: 40,
                         dadaSample: 0,
@@ -4446,15 +4474,21 @@
 
                 autoSplitPoultryHalves() {
                     const w = Math.max(0, Number(this.poultrySplitForm.totalWhole || 0));
-                    this.poultrySplitForm.dadaGood = w * 2;
-                    this.poultrySplitForm.pahaGood = w * 2;
+                    if (this.poultrySplitForm.species === 'ayam_utuh') {
+                        this.poultrySplitForm.dadaGood = 0;
+                        this.poultrySplitForm.pahaGood = 0;
+                    } else {
+                        this.poultrySplitForm.dadaGood = w * 2;
+                        this.poultrySplitForm.pahaGood = w * 2;
+                    }
                 },
 
                 getPoultryPartLabel(part) {
                     const map = {
                         broiler: { dada: 'Ayam Boiler Potong Dada', paha: 'Ayam Boiler Potong Paha' },
                         bebek: { dada: 'Bebek Ungkep Potong Dada', paha: 'Bebek Ungkep Potong Paha' },
-                        pejantan: { dada: 'Ayam Pejantan Potong Dada', paha: 'Ayam Pejantan Potong Paha' }
+                        pejantan: { dada: 'Ayam Pejantan Potong Dada', paha: 'Ayam Pejantan Potong Paha' },
+                        ayam_utuh: { dada: 'Ayam Utuh (INV-04)', paha: 'Ayam Utuh (INV-04)' }
                     };
                     return map[this.poultrySplitForm.species]?.[part] || part;
                 },
@@ -4463,26 +4497,36 @@
                     const batch = this.poultrySplitForm.batchNo || ('POULTRY-' + Date.now());
                     const wholeQty = Math.max(0, Number(this.poultrySplitForm.totalWhole || 0));
 
-                    // Potong stok bahan baku Ayam Utuh (INV-04) jika diaktifkan
-                    if (this.poultrySplitForm.deductWholeStock && wholeQty > 0) {
-                        const wholeInv = this.getWholePoultryItem();
-                        if (wholeInv) {
-                            const updatedWholeStock = Math.max(0, Number((Number(wholeInv.stock || 0) - wholeQty).toFixed(4)));
-                            wholeInv.stock = updatedWholeStock;
-                            await this.persistDoc('inventory', wholeInv.id, wholeInv);
-                            await this.recordStockCardEntry({
-                                itemId: wholeInv.id,
-                                itemName: wholeInv.name,
-                                txType: 'PROD_RAW',
-                                refNo: batch,
-                                qty: -wholeQty,
-                                unit: wholeInv.unit || 'ekor',
-                                balanceAfter: updatedWholeStock,
-                                notes: `Bahan potong produksi unggas (${batch})`
-                            });
+                    // Jika jenis produksi adalah Ayam Utuh (INV-04), tambahkan ke stok hasil produksi (bukan dipotong)
+                    if (this.poultrySplitForm.species === 'ayam_utuh') {
+                        if (wholeQty <= 0) {
+                            this.showToast('Masukkan jumlah Ayam Utuh yang diproduksi (> 0).');
+                            return;
                         }
+                        const wholeInv = this.getWholePoultryItem();
+                        if (!wholeInv) {
+                            this.showToast('Item INV-04 (Ayam Utuh) belum ditemukan di Master SKU.');
+                            return;
+                        }
+                        const newWholeStock = Number((Number(wholeInv.stock || 0) + wholeQty).toFixed(4));
+                        wholeInv.stock = newWholeStock;
+                        await this.persistDoc('inventory', wholeInv.id, wholeInv);
+                        await this.recordStockCardEntry({
+                            itemId: wholeInv.id,
+                            itemName: wholeInv.name,
+                            txType: 'PROD',
+                            refNo: batch,
+                            qty: wholeQty,
+                            unit: wholeInv.unit || 'ekor',
+                            balanceAfter: newWholeStock,
+                            notes: `Hasil Produksi Ayam Utuh (${wholeInv.sku || wholeInv.id})`
+                        });
+                        this.showPoultryProductionModal = false;
+                        this.showToast(`Hasil produksi ${wholeInv.name} (+${wholeQty} ${wholeInv.unit || 'ekor'}) berhasil dicatat!`);
+                        return;
                     }
 
+                    // Produksi Ayam Boiler, Bebek Ungkep, dan Ayam Pejantan langsung menambah hasil produksi tanpa memotong stok Ayam Utuh (INV-04)
                     const parts = [
                         {
                             name: this.getPoultryPartLabel('dada'),
@@ -4679,6 +4723,14 @@
                         return;
                     }
                     const skuCode = String(this.newItemForm.sku || '').trim().toUpperCase() || ('SKU-' + Date.now());
+                    const duplicateSku = this.uniqueInventory.find(x =>
+                        x.id !== this.editingItemId &&
+                        String(x.sku || x.id || '').trim().toUpperCase() === skuCode
+                    );
+                    if (duplicateSku) {
+                        this.showToast(`Kode SKU "${skuCode}" sudah digunakan oleh ${duplicateSku.name}.`);
+                        return;
+                    }
                     const id = this.isEditingItem ? this.editingItemId : skuCode;
                     const payload = {
                         id,
@@ -5031,6 +5083,8 @@
                 closePrintModal() {
                     this.showPrintSJModal = false;
                     this.selectedSJForPrint = null;
+                    this.isPrintingChecklist = false;
+                    this.isPrintingProductionPlan = false;
                     this.isPrintingStockCard = false;
                 },
 
