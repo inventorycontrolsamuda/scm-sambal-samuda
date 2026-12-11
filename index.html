@@ -1794,7 +1794,7 @@
                         <button type="button" @click="showPastePOBox = !showPastePOBox" class="text-[11px] font-bold text-amber-800 underline" x-text="showPastePOBox ? 'Sembunyikan' : 'Tampilkan'"></button>
                     </div>
                     <div x-show="showPastePOBox" class="space-y-2">
-                        <textarea x-model="poPasteRawText" rows="2" placeholder="Copy 2 kolom (Nama Produk / Kode SKU & Jumlah) dari Excel lalu paste di sini..." class="w-full border border-amber-300 rounded-xl p-2 bg-white text-xs"></textarea>
+                        <textarea x-model="poPasteRawText" rows="2" placeholder="Copy 2 kolom (Nama Produk / Kode SKU & Jumlah) atau teks WA (contoh: Sayur Asem Kuah 5) lalu paste di sini..." class="w-full border border-amber-300 rounded-xl p-2 bg-white text-xs"></textarea>
                         <div class="flex items-center justify-between gap-2">
                             <span x-show="poPasteUnmatched.length > 0" class="text-[11px] text-rose-700 font-semibold" x-text="'Tidak ditemukan: ' + poPasteUnmatched.join(', ')"></span>
                             <button type="button" @click="parsePastedPOExcel()" class="ml-auto px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold">Muat ke Daftar PO</button>
@@ -3010,7 +3010,9 @@
                         { id: 'SKU-009', sku: 'SKU-009', name: 'Ayam Pejantan Potong Paha', category: 'Olahan Unggas Khusus', stock: 26, minStock: 15, unit: 'pcs', altUnit: '', conversionFactor: 0 },
                         { id: 'SKU-010', sku: 'SKU-010', name: 'Cabai Rawit Merah Segar', category: 'Bahan Baku Fresh', stock: 40, minStock: 25, unit: 'kg', altUnit: 'Karung', conversionFactor: 25 },
                         { id: 'SKU-011', sku: 'SKU-011', name: 'Bawang Merah Kupas', category: 'Bahan Baku Fresh', stock: 35, minStock: 20, unit: 'kg', altUnit: 'Karung', conversionFactor: 20 },
-                        { id: 'SKU-012', sku: 'SKU-012', name: 'Box Kemasan Takeaway Samuda', category: 'Packaging', stock: 500, minStock: 150, unit: 'pcs', altUnit: 'Dus', conversionFactor: 100 }
+                        { id: 'SKU-012', sku: 'SKU-012', name: 'Box Kemasan Takeaway Samuda', category: 'Packaging', stock: 500, minStock: 150, unit: 'pcs', altUnit: 'Dus', conversionFactor: 100 },
+                        { id: 'SKU-013', sku: 'SKU-013', name: 'Sayur Asem (Kuah)', category: 'Sambal Base Olahan', stock: 30, minStock: 10, unit: 'liter', altUnit: 'Jerigen', conversionFactor: 5 },
+                        { id: 'SKU-014', sku: 'SKU-014', name: 'Sayur Asem (Sayur)', category: 'Bahan Baku Fresh', stock: 30, minStock: 10, unit: 'pack', altUnit: '', conversionFactor: 0 }
                     ];
                 },
 
@@ -3647,48 +3649,189 @@
 
                 handleDirectPOPaste(event, idx) {
                     const text = event.clipboardData?.getData('text') || '';
-                    if (text.includes('\n') || text.includes('\t')) {
+                    if (text.includes('\n') || text.includes('\t') || /\s+\d+([.,]\d+)?\s*[a-zA-Z]*$/.test(text.trim())) {
                         event.preventDefault();
                         this.poPasteRawText = text;
                         this.parsePastedPOExcel();
                     }
                 },
 
+                extractNumberFromPasteToken(str) {
+                    if (str === null || str === undefined) return NaN;
+                    const cleaned = String(str).trim().replace(/^[:=\-\s]+/, '');
+                    const match = cleaned.match(/(\d+(?:[.,]\d+)?)/);
+                    if (!match) return NaN;
+                    const num = parseFloat(match[1].replace(',', '.'));
+                    return isNaN(num) ? NaN : num;
+                },
+
+                normalizeItemSearchStr(str) {
+                    return String(str || '')
+                        .toLowerCase()
+                        .replace(/[\(\)\[\]\-_\/.,:;]+/g, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+                },
+
+                findBestInventoryMatchForPaste(rawNameOrSku) {
+                    const qRaw = String(rawNameOrSku || '').trim();
+                    if (!qRaw) return null;
+                    const qLow = qRaw.toLowerCase();
+                    const qNorm = this.normalizeItemSearchStr(qRaw);
+                    const qTokens = qNorm.split(' ').filter(Boolean);
+
+                    // 1. Kecocokan persis SKU, ID, atau Nama
+                    let exact = this.uniqueInventory.find(inv =>
+                        (inv.sku || '').trim().toLowerCase() === qLow ||
+                        (inv.id || '').trim().toLowerCase() === qLow ||
+                        (inv.name || '').trim().toLowerCase() === qLow ||
+                        this.normalizeItemSearchStr(inv.name) === qNorm
+                    );
+                    if (exact) return exact;
+
+                    // 2. Penilaian kemiripan berbasis token (menjaga "sayur asem kuah" vs "sayur asem sayur" tetap terpisah akurat)
+                    const distinctQualifiers = ['kuah', 'sayur', 'dada', 'paha', 'utuh', 'original', 'bawang', 'terasi', 'bebek', 'pejantan', 'boiler', 'broiler', 'reject'];
+                    let bestItem = null;
+                    let bestScore = 0;
+
+                    for (const inv of this.uniqueInventory) {
+                        const invNameNorm = this.normalizeItemSearchStr(inv.name);
+                        const invTokens = invNameNorm.split(' ').filter(Boolean);
+
+                        // Jika query menyebut pembeda spesifik (mis. "kuah" atau "sayur" setelah kata "asem"), pastikan pembeda tersebut ada di item target
+                        let qualifierMismatch = false;
+                        for (const qual of distinctQualifiers) {
+                            const qHas = qTokens.includes(qual);
+                            const invHas = invTokens.includes(qual);
+                            // Khusus kata "sayur": abaikan jika hanya muncul di awal frasa "sayur asem" tanpa kata "sayur" kedua
+                            if (qual === 'sayur') {
+                                const qSayurCount = qTokens.filter(t => t === 'sayur').length;
+                                const invSayurCount = invTokens.filter(t => t === 'sayur').length;
+                                if (qTokens.includes('asem') && qSayurCount >= 2 && invSayurCount < 2) {
+                                    qualifierMismatch = true;
+                                    break;
+                                }
+                                if (qTokens.includes('asem') && qSayurCount === 1 && !qTokens.includes('kuah') && invTokens.includes('kuah')) {
+                                    qualifierMismatch = true;
+                                    break;
+                                }
+                                continue;
+                            }
+                            if (qHas !== invHas && (qHas || invTokens.includes('kuah'))) {
+                                if (qHas && !invHas) {
+                                    qualifierMismatch = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (qualifierMismatch) continue;
+
+                        let matchedTokens = 0;
+                        for (const qt of qTokens) {
+                            if (invTokens.includes(qt) || invNameNorm.includes(qt)) matchedTokens++;
+                        }
+
+                        if (matchedTokens === 0) continue;
+
+                        // Hitung skor akurasi agar nama yang paling pas yang terpilih
+                        const coverageQuery = matchedTokens / qTokens.length;
+                        const coverageInv = matchedTokens / invTokens.length;
+                        let score = (coverageQuery * 60) + (coverageInv * 40);
+                        if (invNameNorm.includes(qNorm) || qNorm.includes(invNameNorm)) score += 15;
+
+                        if (score > bestScore && coverageQuery >= 0.6) {
+                            bestScore = score;
+                            bestItem = inv;
+                        }
+                    }
+
+                    return bestItem;
+                },
+
                 parsePastedPOExcel() {
                     const raw = (this.poPasteRawText || '').trim();
                     if (!raw) return;
                     const lines = raw.split(/\r?\n/).filter(l => l.trim());
-                    const parsedRows = [];
+                    const aggregatedMap = new Map();
                     const unmatched = [];
 
                     lines.forEach(line => {
-                        const cols = line.split(/\t|;|,/).map(c => c.trim()).filter(Boolean);
-                        if (cols.length === 0) return;
-                        const nameOrSku = cols[0];
-                        const qty = cols.length > 1 ? parseFloat(cols[1].replace(',', '.')) : 1;
-                        const qLow = nameOrSku.toLowerCase();
-                        const match = this.uniqueInventory.find(inv =>
-                            (inv.sku || '').toLowerCase() === qLow ||
-                            (inv.id || '').toLowerCase() === qLow ||
-                            (inv.name || '').toLowerCase() === qLow ||
-                            (inv.name || '').toLowerCase().includes(qLow)
-                        );
+                        let cleanLine = line.replace(/^[\-\*\•\d+\.\)]+\s+/, '').trim();
+                        if (!cleanLine) return;
+
+                        let nameOrSku = '';
+                        let parsedQty = NaN;
+
+                        // Cek pemisah kolom (Tab Excel, Titik Koma, Koma, atau Titik Dua)
+                        const cols = cleanLine.split(/\t|;|\||:/).map(c => c.trim()).filter(Boolean);
+                        if (cols.length >= 2) {
+                            // Cari kolom yang mengandung angka jumlah (bisa di kolom ke-2, ke-3 jika ada satuan, atau kolom terakhir)
+                            for (let i = 1; i < cols.length; i++) {
+                                const candidateNum = this.extractNumberFromPasteToken(cols[i]);
+                                if (!isNaN(candidateNum) && candidateNum > 0) {
+                                    parsedQty = candidateNum;
+                                    break;
+                                }
+                            }
+                            // Jika jumlah berada di kolom pertama (misal: "5 | Sayur Asem Kuah")
+                            if (isNaN(parsedQty)) {
+                                const firstColNum = this.extractNumberFromPasteToken(cols[0]);
+                                if (!isNaN(firstColNum) && firstColNum > 0 && cols[1]) {
+                                    parsedQty = firstColNum;
+                                    nameOrSku = cols[1];
+                                }
+                            }
+                            if (!nameOrSku) {
+                                // Jika kolom pertama adalah nomor urut (1, 2, 3), ambil kolom kedua sebagai nama
+                                if (/^\d+$/.test(cols[0]) && cols.length >= 3) {
+                                    nameOrSku = cols[1];
+                                    if (isNaN(parsedQty)) parsedQty = this.extractNumberFromPasteToken(cols[2]);
+                                } else {
+                                    nameOrSku = cols[0];
+                                }
+                            }
+                        } else {
+                            // Format tanpa Tab (copy dari WA / teks biasa, misal: "Sayur Asem Kuah 5" atau "Sayur Asem Sayur 3 pack")
+                            const trailingMatch = cleanLine.match(/^(.+?)\s+(?:x\s*|sebanyak\s*)?(\d+(?:[.,]\d+)?)\s*(?:kg|gr|gram|liter|ltr|pcs|pack|pak|ekor|box|dus|jerigen|karung|porsi|bungkus|bks)?$/i);
+                            if (trailingMatch) {
+                                nameOrSku = trailingMatch[1].trim();
+                                parsedQty = parseFloat(trailingMatch[2].replace(',', '.'));
+                            } else {
+                                nameOrSku = cleanLine;
+                            }
+                        }
+
+                        // Abaikan baris header tabel (misal: "Nama Item", "Qty", "Jumlah")
+                        const headerCheck = nameOrSku.toLowerCase();
+                        if (['nama', 'nama barang', 'nama produk', 'item', 'produk', 'sku', 'kode'].includes(headerCheck)) {
+                            return;
+                        }
+
+                        const match = this.findBestInventoryMatchForPaste(nameOrSku);
                         if (match) {
-                            parsedRows.push({
-                                itemId: match.id,
-                                searchText: match.name + ' (' + (match.sku || match.id) + ')',
-                                qty: (!isNaN(qty) && qty > 0) ? qty : 1,
-                                dropdownOpen: false
-                            });
+                            const finalQty = (!isNaN(parsedQty) && parsedQty > 0) ? parsedQty : 1;
+                            if (aggregatedMap.has(match.id)) {
+                                aggregatedMap.get(match.id).qty = Number((aggregatedMap.get(match.id).qty + finalQty).toFixed(4));
+                            } else {
+                                aggregatedMap.set(match.id, {
+                                    itemId: match.id,
+                                    searchText: match.name + ' (' + (match.sku || match.id) + ')',
+                                    qty: finalQty,
+                                    dropdownOpen: false
+                                });
+                            }
                         } else {
                             unmatched.push(nameOrSku);
                         }
                     });
 
                     this.poPasteUnmatched = unmatched;
+                    const parsedRows = Array.from(aggregatedMap.values());
                     if (parsedRows.length > 0) {
                         this.newPO.items = parsedRows;
                         this.showToast(`Berhasil memuat ${parsedRows.length} item ke PO.`);
+                    } else if (unmatched.length > 0) {
+                        this.showToast('Produk tidak ditemukan di Master SKU. Periksa nama item.');
                     }
                 },
 
