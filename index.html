@@ -2592,7 +2592,7 @@
                                 <select x-model="item.itemId" class="flex-1 border border-slate-300 rounded-lg p-2 bg-white font-medium">
                                     <template x-for="inv in uniqueInventory" :key="inv.id"><option :value="inv.id" x-text="(inv.sku || inv.id) + ' - ' + inv.name"></option></template>
                                 </select>
-                                <input type="number" min="1" x-model.number="item.qty" class="w-24 border border-slate-300 rounded-lg p-2 text-center font-bold bg-white">
+                                <input type="number" min="0.01" step="any" x-model.number="item.qty" class="w-24 border border-slate-300 rounded-lg p-2 text-center font-bold bg-white">
                                 <button type="button" @click="if (adminEditingPO.items.length > 1) adminEditingPO.items.splice(idx, 1)" class="text-red-600 p-2 font-bold"><i class="fa-solid fa-trash"></i></button>
                             </div>
                         </template>
@@ -3769,6 +3769,31 @@
                     const unmatched = [];
 
                     lines.forEach(line => {
+                        // Deteksi format gabungan 1 baris untuk Sayur Asem (contoh: "sayur asem sayur 100 kuah 50" atau "sayur asem kuah 50 sayur 100")
+                        if (/sayur\s*asem/i.test(line)) {
+                            const sayurMatch = line.match(/\b(?:sayur|isian|isi)\b[\s:=\-\(\)]*([\d.,]+)/i);
+                            const kuahMatch = line.match(/\b(?:kuah|air|kaldu)\b[\s:=\-\(\)]*([\d.,]+)/i);
+                            if (sayurMatch && kuahMatch) {
+                                const sayurQty = parseFloat(sayurMatch[1].replace(',', '.')) || 0;
+                                const kuahQty = parseFloat(kuahMatch[1].replace(',', '.')) || 0;
+                                const sayurInv = this.findBestInventoryMatch('Sayur Asem (Sayur)');
+                                const kuahInv = this.findBestInventoryMatch('Sayur Asem (Kuah)');
+
+                                if (sayurInv && sayurQty > 0) {
+                                    matchedRows.push(this.makePOFormRow({ itemId: sayurInv.id, qty: sayurQty }));
+                                } else if (sayurQty > 0) {
+                                    unmatched.push('Sayur Asem (Sayur)');
+                                }
+
+                                if (kuahInv && kuahQty > 0) {
+                                    matchedRows.push(this.makePOFormRow({ itemId: kuahInv.id, qty: kuahQty }));
+                                } else if (kuahQty > 0) {
+                                    unmatched.push('Sayur Asem (Kuah)');
+                                }
+                                return;
+                            }
+                        }
+
                         let namePart = '';
                         let qtyPart = 1;
                         let unitHint = '';
@@ -3836,7 +3861,8 @@
 
                 handleDirectPOPaste(event, rowIdx) {
                     const text = event.clipboardData?.getData('text') || '';
-                    if (text.includes('\n') || text.includes('\t')) {
+                    const isCombinedSayurAsem = /sayur\s*asem/i.test(text) && /\b(?:sayur|isian|isi)\b/i.test(text) && /\b(?:kuah|air|kaldu)\b/i.test(text);
+                    if (text.includes('\n') || text.includes('\t') || isCombinedSayurAsem) {
                         event.preventDefault();
                         this.poPasteRawText = text;
                         this.parsePastedPOExcel();
@@ -4412,10 +4438,11 @@
                 async submitBatchProduction() {
                     const nowIso = new Date().toISOString();
                     for (const b of this.batchProductionItems) {
-                        if (Number(b.qty) <= 0) continue;
+                        const prodQty = this.roundQty(b.qty);
+                        if (prodQty <= 0) continue;
                         const inv = this.getItemById(b.itemId);
                         if (inv) {
-                            const newStock = Number(inv.stock || 0) + Number(b.qty);
+                            const newStock = this.roundQty(Number(inv.stock || 0) + prodQty);
                             inv.stock = newStock;
                             await this.syncDoc('inventory', inv.id, { stock: newStock });
                             await this.recordStockCardMutation({
@@ -4424,7 +4451,7 @@
                                 unit: inv.unit,
                                 txType: 'PROD',
                                 refNo: this.batchProductionRef,
-                                qty: Number(b.qty),
+                                qty: prodQty,
                                 balanceAfter: newStock,
                                 notes: 'Hasil Produksi Batch CK',
                                 timestamp: nowIso
@@ -4487,12 +4514,13 @@
 
                 async submitRestock() {
                     const inv = this.getItemById(this.restockForm.itemId);
-                    if (!inv || Number(this.restockForm.qty) <= 0) {
+                    const addQty = this.roundQty(this.restockForm.qty);
+                    if (!inv || addQty <= 0) {
                         this.showToast('Pilih produk dan masukkan jumlah layak masuk stok > 0.');
                         return;
                     }
                     const nowIso = new Date().toISOString();
-                    const newStock = Number(inv.stock || 0) + Number(this.restockForm.qty);
+                    const newStock = this.roundQty(Number(inv.stock || 0) + addQty);
                     inv.stock = newStock;
                     await this.syncDoc('inventory', inv.id, { stock: newStock });
                     await this.recordStockCardMutation({
@@ -4501,13 +4529,13 @@
                         unit: inv.unit,
                         txType: 'PROD',
                         refNo: this.restockForm.refNo || ('PROD-' + Date.now()),
-                        qty: Number(this.restockForm.qty),
+                        qty: addQty,
                         balanceAfter: newStock,
                         notes: 'Hasil Produksi Olahan CK',
                         timestamp: nowIso
                     });
                     this.showRestockModal = false;
-                    this.showToast(`Stok ${inv.name} bertambah +${this.formatQty(this.restockForm.qty)} ${inv.unit}!`);
+                    this.showToast(`Stok ${inv.name} bertambah +${this.formatQty(addQty)} ${inv.unit}!`);
                 },
 
                 // ================= PRODUKSI UNGGAS (DADA & PAHA + AYAM UTUH INV-04) =================
