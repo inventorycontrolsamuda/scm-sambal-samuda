@@ -4017,11 +4017,101 @@
                     }, 160);
                 },
                 matchInventoryByText(rawName) {
-                    const q = (rawName || '').toLowerCase().trim();
+                    const q = (rawName || '').toLowerCase().replace(/\s+/g, ' ').trim();
                     if (!q) return null;
-                    return this.uniqueInventory.find(inv => (inv.sku || inv.id || '').toLowerCase() === q)
-                        || this.uniqueInventory.find(inv => (inv.name || '').toLowerCase() === q)
-                        || this.uniqueInventory.find(inv => (inv.name || '').toLowerCase().includes(q));
+
+                    // 1. Cocokkan SKU atau nama persis
+                    const exactMatch = this.uniqueInventory.find(inv => (inv.sku || inv.id || '').toLowerCase() === q)
+                        || this.uniqueInventory.find(inv => (inv.name || '').toLowerCase().replace(/\s+/g, ' ').trim() === q);
+                    if (exactMatch) return exactMatch;
+
+                    // 2. Pencocokan khusus varian Sayur Asem (Kuah vs Sayur/Isian) agar tidak tertukar
+                    if (q.includes('sayur asem')) {
+                        const wantsKuah = /\bkuah\b/.test(q);
+                        const wantsIsian = /\b(sayur|isian|isi|bahan|paket)\b/.test(q.replace('sayur asem', ''));
+                        if (wantsKuah) {
+                            const kuahItem = this.uniqueInventory.find(inv => {
+                                const n = (inv.name || '').toLowerCase();
+                                return n.includes('sayur asem') && n.includes('kuah');
+                            });
+                            if (kuahItem) return kuahItem;
+                        }
+                        if (wantsIsian) {
+                            const sayurItem = this.uniqueInventory.find(inv => {
+                                const n = (inv.name || '').toLowerCase();
+                                return n.includes('sayur asem') && !n.includes('kuah');
+                            });
+                            if (sayurItem) return sayurItem;
+                        }
+                    }
+
+                    // 3. Pencocokan berbasis skor kata kunci (token overlap) agar varian paling mirip terpilih
+                    const stopWords = new Set(['base', 'kg', 'gr', 'gram', 'liter', 'ltr', 'pcs', 'pack', 'dus', 'box', 'jerigen', 'ekor']);
+                    const qTokens = q.split(/[^a-z0-9]+/).filter(t => t && !stopWords.has(t));
+                    if (qTokens.length > 0) {
+                        let bestItem = null;
+                        let bestScore = 0;
+                        this.uniqueInventory.forEach(inv => {
+                            const invName = (inv.name || '').toLowerCase();
+                            const invTokens = invName.split(/[^a-z0-9]+/).filter(Boolean);
+                            let matchedCount = 0;
+                            qTokens.forEach(qt => {
+                                if (invTokens.includes(qt) || invName.includes(qt)) matchedCount++;
+                            });
+                            const coverage = matchedCount / qTokens.length;
+                            const specificity = matchedCount / Math.max(1, invTokens.length);
+                            const score = (coverage * 0.75) + (specificity * 0.25);
+                            if (matchedCount >= Math.min(2, qTokens.length) && score > bestScore) {
+                                bestScore = score;
+                                bestItem = inv;
+                            }
+                        });
+                        if (bestItem && bestScore >= 0.55) return bestItem;
+                    }
+
+                    return this.uniqueInventory.find(inv => (inv.name || '').toLowerCase().includes(q));
+                },
+                extractNameAndQtyFromLine(rawLine) {
+                    const cleanLine = (rawLine || '').trim();
+                    if (!cleanLine) return { namePart: '', qtyPart: null };
+
+                    const parseNum = (str) => {
+                        if (str === undefined || str === null) return null;
+                        const cleaned = String(str).trim().replace(/,/g, '.');
+                        const m = cleaned.match(/^(\d+(?:\.\d+)?)/);
+                        if (!m) return null;
+                        const val = parseFloat(m[1]);
+                        return (!Number.isNaN(val) && val > 0) ? val : null;
+                    };
+
+                    // A. Format kolom Excel (dipisahkan Tab)
+                    if (cleanLine.includes('\t')) {
+                        const cols = cleanLine.split('\t').map(c => c.trim()).filter(Boolean);
+                        if (cols.length >= 2) {
+                            // Cari kolom terakhir yang berisi angka (mengabaikan kolom no urut di awal jika ada)
+                            for (let i = cols.length - 1; i >= 1; i--) {
+                                const parsed = parseNum(cols[i]);
+                                if (parsed !== null) {
+                                    // Jika kolom pertama hanya nomor urut (1, 2, 3) dan ada kolom nama di index 1
+                                    const nameIdx = (/^\d+\.?$/.test(cols[0]) && cols.length >= 3 && i > 1) ? 1 : 0;
+                                    return { namePart: cols[nameIdx], qtyPart: parsed };
+                                }
+                            }
+                            return { namePart: cols[0], qtyPart: 1 };
+                        }
+                    }
+
+                    // B. Format teks bebas / WhatsApp (contoh: "Sayur Asem Kuah 5", "Sayur Asem = 5 kg", "Sambal Bawang : 10x")
+                    const strippedBullet = cleanLine.replace(/^[\d]+[.)]\s*|^[-•*]\s*/, '').trim();
+                    const tailQtyMatch = strippedBullet.match(/^(.*?)(?:\s*[:=\-–x×]\s*|\s+)(\d+(?:[.,]\d+)?)\s*(?:kg|gr|gram|liter|ltr|ml|pcs|pack|dus|box|jerigen|ekor|porsi|bungkus|bks|x)?$/i);
+                    if (tailQtyMatch && tailQtyMatch[1].trim()) {
+                        const parsed = parseNum(tailQtyMatch[2]);
+                        if (parsed !== null) {
+                            return { namePart: tailQtyMatch[1].trim(), qtyPart: parsed };
+                        }
+                    }
+
+                    return { namePart: strippedBullet, qtyPart: 1 };
                 },
                 parsePastedPOExcel() {
                     const text = (this.poPasteRawText || '').trim();
@@ -4029,42 +4119,132 @@
                     const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
                     const matchedRows = [];
                     const unmatched = [];
+
                     lines.forEach(line => {
-                        let namePart = '';
-                        let qtyPart = 1;
-                        if (line.includes('\t')) {
-                            const cols = line.split('\t').map(c => c.trim());
-                            namePart = cols[0];
-                            qtyPart = parseFloat((cols[1] || '1').replace(',', '.')) || 1;
-                        } else {
-                            const m = line.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)$/);
-                            if (m) {
-                                namePart = m[1].trim();
-                                qtyPart = parseFloat(m[2].replace(',', '.')) || 1;
-                            } else {
-                                namePart = line;
+                        // Deteksi khusus baris Sayur Asem dengan rincian jumlah Kuah dan Sayur berbeda dalam satu baris
+                        // Contoh: "SAYUR ASEM	PACK	Sayur 100 Kuah 50" atau "Sayur Asem Kuah 50 Sayur 100"
+                        if (/sayur\s*asem/i.test(line)) {
+                            const kuahMatch = line.match(/\bkuah\b\s*[:=\-–x×]?\s*(\d+(?:[.,]\d+)?)/i)
+                                || line.match(/(\d+(?:[.,]\d+)?)\s*\bkuah\b/i);
+                            const sayurSubLine = line.replace(/sayur\s*asem/ig, ' ');
+                            const sayurMatch = sayurSubLine.match(/\b(?:sayur|isian|isi|bahan|paket)\b\s*[:=\-–x×]?\s*(\d+(?:[.,]\d+)?)/i)
+                                || sayurSubLine.match(/(\d+(?:[.,]\d+)?)\s*\b(?:sayur|isian|isi|bahan|paket)\b/i);
+
+                            if (kuahMatch || sayurMatch) {
+                                const kuahInv = this.uniqueInventory.find(inv => {
+                                    const n = (inv.name || '').toLowerCase();
+                                    return n.includes('sayur asem') && n.includes('kuah');
+                                });
+                                const sayurInv = this.uniqueInventory.find(inv => {
+                                    const n = (inv.name || '').toLowerCase();
+                                    return n.includes('sayur asem') && !n.includes('kuah');
+                                });
+
+                                let handledSplit = false;
+                                if (sayurMatch) {
+                                    const qSayur = parseFloat(sayurMatch[1].replace(/,/g, '.'));
+                                    if (!Number.isNaN(qSayur) && qSayur > 0) {
+                                        if (sayurInv) {
+                                            matchedRows.push({
+                                                _uid: 'row-' + Math.random().toString(36).slice(2, 9),
+                                                itemId: sayurInv.id,
+                                                searchText: sayurInv.name,
+                                                qty: qSayur,
+                                                dropdownOpen: false
+                                            });
+                                            handledSplit = true;
+                                        } else {
+                                            unmatched.push(`Sayur Asem Sayur (${qSayur})`);
+                                            handledSplit = true;
+                                        }
+                                    }
+                                }
+                                if (kuahMatch) {
+                                    const qKuah = parseFloat(kuahMatch[1].replace(/,/g, '.'));
+                                    if (!Number.isNaN(qKuah) && qKuah > 0) {
+                                        if (kuahInv) {
+                                            matchedRows.push({
+                                                _uid: 'row-' + Math.random().toString(36).slice(2, 9),
+                                                itemId: kuahInv.id,
+                                                searchText: kuahInv.name,
+                                                qty: qKuah,
+                                                dropdownOpen: false
+                                            });
+                                            handledSplit = true;
+                                        } else {
+                                            unmatched.push(`Sayur Asem Kuah (${qKuah})`);
+                                            handledSplit = true;
+                                        }
+                                    }
+                                }
+                                if (handledSplit) return;
                             }
                         }
+
+                        const { namePart, qtyPart } = this.extractNameAndQtyFromLine(line);
+                        if (!namePart || qtyPart === null) return;
+
+                        // Abaikan baris header tabel Excel seperti "Nama Barang | Jumlah"
+                        const lowerName = namePart.toLowerCase();
+                        if (['nama', 'nama barang', 'nama produk', 'item', 'produk', 'sku'].includes(lowerName)) return;
+
+                        // Cek apakah teks menyebut "sayur asem" secara umum tanpa menyebut "kuah" atau "sayur/isian" secara spesifik
+                        const isGenericSayurAsem = lowerName.includes('sayur asem')
+                            && !/\bkuah\b/.test(lowerName)
+                            && !/\b(isian|isi|bahan|paket)\b/.test(lowerName)
+                            && lowerName.replace('sayur asem', '').trim().length === 0;
+
+                        if (isGenericSayurAsem) {
+                            const kuahInv = this.uniqueInventory.find(inv => {
+                                const n = (inv.name || '').toLowerCase();
+                                return n.includes('sayur asem') && n.includes('kuah');
+                            });
+                            const sayurInv = this.uniqueInventory.find(inv => {
+                                const n = (inv.name || '').toLowerCase();
+                                return n.includes('sayur asem') && !n.includes('kuah');
+                            });
+                            if (kuahInv && sayurInv) {
+                                matchedRows.push({
+                                    _uid: 'row-' + Math.random().toString(36).slice(2, 9),
+                                    itemId: kuahInv.id,
+                                    searchText: kuahInv.name,
+                                    qty: Number(qtyPart),
+                                    dropdownOpen: false
+                                });
+                                matchedRows.push({
+                                    _uid: 'row-' + Math.random().toString(36).slice(2, 9),
+                                    itemId: sayurInv.id,
+                                    searchText: sayurInv.name,
+                                    qty: Number(qtyPart),
+                                    dropdownOpen: false
+                                });
+                                return;
+                            }
+                        }
+
                         const inv = this.matchInventoryByText(namePart);
                         if (inv) {
                             matchedRows.push({
                                 _uid: 'row-' + Math.random().toString(36).slice(2, 9),
                                 itemId: inv.id,
                                 searchText: inv.name,
-                                qty: qtyPart,
+                                qty: Number(qtyPart),
                                 dropdownOpen: false
                             });
-                        } else if (namePart) {
+                        } else {
                             unmatched.push(namePart);
                         }
                     });
+
                     this.poPasteUnmatched = unmatched;
                     if (matchedRows.length > 0) {
                         const existingValid = (this.newPO.items || []).filter(r => r.itemId);
                         this.newPO.items = [...existingValid, ...matchedRows];
                         this.poPasteRawText = '';
                         this.savePODraft();
-                        this.showToast(`${matchedRows.length} item berhasil dimuat ke daftar PO.`);
+                        this.showToast(`${matchedRows.length} item berhasil dimuat ke daftar PO beserta jumlahnya.`);
+                    } else if (unmatched.length > 0) {
+                        this.showToast('Produk tidak ditemukan di katalog SKU. Periksa nama atau kode SKU.');
                     }
                 },
                 handleDirectPOPaste(event, idx) {
