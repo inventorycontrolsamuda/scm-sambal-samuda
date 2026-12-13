@@ -1844,7 +1844,7 @@
                         <button type="button" @click="showPastePOBox = !showPastePOBox" class="text-[11px] font-bold text-amber-800 underline" x-text="showPastePOBox ? 'Sembunyikan' : 'Tampilkan'"></button>
                     </div>
                     <div x-show="showPastePOBox" class="space-y-2">
-                        <textarea x-model="poPasteRawText" rows="2" placeholder="Copy 2 kolom (Nama Produk / Kode SKU & Jumlah) atau teks WA (contoh: Sayur Asem Kuah 5) lalu paste di sini..." class="w-full border border-amber-300 rounded-xl p-2 bg-white text-xs"></textarea>
+                        <textarea x-model="poPasteRawText" rows="3" placeholder="Copy 2 kolom dari Excel atau teks WA (contoh: Sayur Asem Kuah 50 Sayur 100, Sambal Bawang 5) lalu paste di sini..." class="w-full border border-amber-300 rounded-xl p-2 bg-white text-xs"></textarea>
                         <div class="flex items-center justify-between gap-2">
                             <span x-show="poPasteUnmatched.length > 0" class="text-[11px] text-rose-700 font-semibold" x-text="'Tidak ditemukan: ' + poPasteUnmatched.join(', ')"></span>
                             <button type="button" @click="parsePastedPOExcel()" class="ml-auto px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold">Muat ke Daftar PO</button>
@@ -3553,7 +3553,8 @@
                         { id: 'INV-07', sku: 'INV-07', name: 'Bebek Ungkep Potong Dada', category: 'Olahan Unggas Khusus', stock: 40, minStock: 15, unit: 'pcs', altUnit: 'Box', conversionFactor: 20 },
                         { id: 'INV-08', sku: 'INV-08', name: 'Bebek Ungkep Potong Paha', category: 'Olahan Unggas Khusus', stock: 38, minStock: 15, unit: 'pcs', altUnit: 'Box', conversionFactor: 20 },
                         { id: 'INV-09', sku: 'INV-09', name: 'Empal Daging Sapi Ungkep', category: 'Olahan Daging', stock: 25, minStock: 10, unit: 'kg', altUnit: 'Pack', conversionFactor: 5 },
-                        { id: 'INV-10', sku: 'INV-10', name: 'Sayur Asem Kuah Base', category: 'Bahan Baku Fresh', stock: 35, minStock: 12, unit: 'liter', altUnit: 'Jerigen', conversionFactor: 5 },
+                        { id: 'INV-10', sku: 'INV-10', name: 'Sayur Asem Kuah', category: 'Bahan Baku Fresh', stock: 35, minStock: 12, unit: 'liter', altUnit: 'Jerigen', conversionFactor: 5 },
+                        { id: 'INV-12', sku: 'INV-12', name: 'Sayur Asem Sayur', category: 'Bahan Baku Fresh', stock: 40, minStock: 15, unit: 'porsi', altUnit: 'Pack', conversionFactor: 10 },
                         { id: 'INV-11', sku: 'INV-11', name: 'Box Nasi Samuda Laminasi', category: 'Packaging', stock: 450, minStock: 150, unit: 'pcs', altUnit: 'Dus', conversionFactor: 100 },
                         { id: 'REJ-01', sku: 'REJ-01', name: 'Reject Potong Unggas Dada', category: 'Olahan Unggas Khusus', stock: 0, minStock: 0, unit: 'pcs', altUnit: '', conversionFactor: 0 },
                         { id: 'REJ-02', sku: 'REJ-02', name: 'Reject Potong Unggas Paha', category: 'Olahan Unggas Khusus', stock: 0, minStock: 0, unit: 'pcs', altUnit: '', conversionFactor: 0 }
@@ -4516,10 +4517,145 @@
 
                 handleDirectPOPaste(event, rowIndex) {
                     const text = event.clipboardData?.getData('text') || '';
-                    if (!text.includes('\n') && !text.includes('\t')) return;
+                    if (!text) return;
+                    const hasMultipleLines = text.includes('\n');
+                    const hasTabs = text.includes('\t');
+                    const hasDualSayurAsem = /sayur\s*asem.*kuah.*\d+.*sayur.*\d+|kuah\s*[:=-]?\s*\d+.*sayur\s*[:=-]?\s*\d+/i.test(text);
+                    if (!hasMultipleLines && !hasTabs && !hasDualSayurAsem) return;
                     event.preventDefault();
                     this.poPasteRawText = text;
                     this.parsePastedPOExcel(rowIndex);
+                },
+
+                findBestInventoryMatchForPaste(rawName) {
+                    const cleanName = (rawName || '')
+                        .toLowerCase()
+                        .replace(/[^\w\s-]/g, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+                    if (!cleanName) return null;
+
+                    const activeCatalog = this.uniqueInventory.filter(inv =>
+                        !String(inv.sku || inv.id).toUpperCase().startsWith('REJ')
+                    );
+
+                    // 1. Exact SKU atau Exact Nama
+                    let match = activeCatalog.find(inv =>
+                        (inv.sku || inv.id || '').toLowerCase() === cleanName ||
+                        (inv.name || '').toLowerCase() === cleanName
+                    );
+                    if (match) return match;
+
+                    // 2. Pencocokan spesifik Sayur Asem (bedakan tegas antara Kuah vs Sayur/Isian)
+                    if (cleanName.includes('sayur asem') || cleanName === 'kuah' || cleanName === 'sayur') {
+                        const wantsKuah = /\bkuah\b/.test(cleanName);
+                        const wantsSayurIsian = /\b(sayur|isian|isi|ampas)\b/.test(cleanName.replace(/sayur\s*asem/g, '').trim()) || cleanName === 'sayur';
+                        if (wantsKuah && !wantsSayurIsian) {
+                            match = activeCatalog.find(inv => {
+                                const n = (inv.name || '').toLowerCase();
+                                return n.includes('sayur asem') && n.includes('kuah');
+                            });
+                            if (match) return match;
+                        }
+                        if (wantsSayurIsian && !wantsKuah) {
+                            match = activeCatalog.find(inv => {
+                                const n = (inv.name || '').toLowerCase();
+                                return n.includes('sayur asem') && !n.includes('kuah');
+                            });
+                            if (match) return match;
+                        }
+                    }
+
+                    // 3. Skor kecocokan berbasis kata kunci agar tidak tertukar item mirip
+                    const tokens = cleanName.split(' ').filter(t => t.length > 1);
+                    if (tokens.length > 0) {
+                        let bestItem = null;
+                        let bestScore = 0;
+                        activeCatalog.forEach(inv => {
+                            const invName = (inv.name || '').toLowerCase();
+                            const invTokens = invName.split(/\s+/).filter(Boolean);
+                            let matchedTokens = 0;
+                            tokens.forEach(t => {
+                                if (invName.includes(t)) matchedTokens++;
+                            });
+                            if (matchedTokens === 0) return;
+
+                            // Penalti jika target memiliki kata pembeda penting yang tidak ada di input (contoh: 'kuah')
+                            const hasExtraKuah = invTokens.includes('kuah') && !tokens.includes('kuah');
+                            if (hasExtraKuah) return;
+
+                            const coverageInput = matchedTokens / tokens.length;
+                            const coverageTarget = matchedTokens / Math.max(1, invTokens.length);
+                            const score = (coverageInput * 0.7) + (coverageTarget * 0.3);
+                            if (score > bestScore && coverageInput >= 0.6) {
+                                bestScore = score;
+                                bestItem = inv;
+                            }
+                        });
+                        if (bestItem) return bestItem;
+                    }
+
+                    // 4. Fallback substring
+                    return activeCatalog.find(inv => {
+                        const invName = (inv.name || '').toLowerCase();
+                        if (invName.includes('kuah') && !cleanName.includes('kuah')) return false;
+                        return invName.includes(cleanName) || cleanName.includes(invName);
+                    }) || null;
+                },
+
+                expandCompoundPasteEntry(namePart, qtyPart, rawLine) {
+                    const combined = `${namePart || ''} ${qtyPart || ''} ${rawLine || ''}`.trim();
+                    const unitRegex = '(?:kg|gr|gram|pcs|pc|ekor|liter|ltr|l|dus|box|pack|pak|jerigen|jrg|karung|porsi|prs|bungkus|bks|ikat|ikt)?';
+
+                    // Pola 1: "Sayur Asem Kuah 50 Sayur 100" atau "Sayur Asem: Kuah 50, Sayur 100"
+                    const dualPatternA = new RegExp(
+                        `(?:sayur\\s*asem\\s*[:\\-\\(\\)]*\\s*)?kuah\\s*[:=\\-]*\\s*(\\d+(?:[.,]\\d+)?)\\s*${unitRegex}[\\s,;\\/&\\+\\-\\(\\)]+(?:sayur\\s*asem\\s*)?(?:sayur|isian|isi)\\s*[:=\\-]*\\s*(\\d+(?:[.,]\\d+)?)\\s*${unitRegex}`,
+                        'i'
+                    );
+                    const matchA = combined.match(dualPatternA);
+                    if (matchA) {
+                        const qtyKuah = parseFloat(matchA[1].replace(',', '.')) || 0;
+                        const qtySayur = parseFloat(matchA[2].replace(',', '.')) || 0;
+                        const entries = [];
+                        if (qtyKuah > 0) entries.push({ name: 'Sayur Asem Kuah', qty: qtyKuah });
+                        if (qtySayur > 0) entries.push({ name: 'Sayur Asem Sayur', qty: qtySayur });
+                        if (entries.length > 0) return entries;
+                    }
+
+                    // Pola 2 (urutan terbalik): "Sayur Asem Sayur 100 Kuah 50"
+                    const dualPatternB = new RegExp(
+                        `(?:sayur\\s*asem\\s*[:\\-\\(\\)]*\\s*)?(?:sayur|isian|isi)\\s*[:=\\-]*\\s*(\\d+(?:[.,]\\d+)?)\\s*${unitRegex}[\\s,;\\/&\\+\\-\\(\\)]+(?:sayur\\s*asem\\s*)?kuah\\s*[:=\\-]*\\s*(\\d+(?:[.,]\\d+)?)\\s*${unitRegex}`,
+                        'i'
+                    );
+                    const matchB = combined.match(dualPatternB);
+                    if (matchB) {
+                        const qtySayur = parseFloat(matchB[1].replace(',', '.')) || 0;
+                        const qtyKuah = parseFloat(matchB[2].replace(',', '.')) || 0;
+                        const entries = [];
+                        if (qtyKuah > 0) entries.push({ name: 'Sayur Asem Kuah', qty: qtyKuah });
+                        if (qtySayur > 0) entries.push({ name: 'Sayur Asem Sayur', qty: qtySayur });
+                        if (entries.length > 0) return entries;
+                    }
+
+                    // Pola 3: Kolom Excel terpisah: Kolom 1 = "Sayur Asem", Kolom 2 = "Kuah 50 Sayur 100"
+                    if (/sayur\s*asem/i.test(namePart || '') && qtyPart) {
+                        const qKuahMatch = String(qtyPart).match(/kuah\s*[:=-]*\s*(\d+(?:[.,]\d+)?)/i);
+                        const qSayurMatch = String(qtyPart).match(/(?:sayur|isian|isi)\s*[:=-]*\s*(\d+(?:[.,]\d+)?)/i);
+                        if (qKuahMatch || qSayurMatch) {
+                            const entries = [];
+                            if (qKuahMatch) {
+                                const v = parseFloat(qKuahMatch[1].replace(',', '.')) || 0;
+                                if (v > 0) entries.push({ name: 'Sayur Asem Kuah', qty: v });
+                            }
+                            if (qSayurMatch) {
+                                const v = parseFloat(qSayurMatch[1].replace(',', '.')) || 0;
+                                if (v > 0) entries.push({ name: 'Sayur Asem Sayur', qty: v });
+                            }
+                            if (entries.length > 0) return entries;
+                        }
+                    }
+
+                    return null;
                 },
 
                 parsePastedPOExcel(startRowIndex = null) {
@@ -4530,31 +4666,54 @@
 
                     lines.forEach(line => {
                         let namePart = '';
-                        let qtyVal = 0;
+                        let qtyPart = '';
 
                         if (line.includes('\t')) {
                             const parts = line.split('\t').map(p => p.trim()).filter(Boolean);
                             namePart = parts[0] || '';
-                            qtyVal = parseFloat(String(parts[1] || '1').replace(',', '.')) || 1;
+                            qtyPart = parts.slice(1).join(' ');
                         } else {
-                            const matchEndQty = line.match(/^(.+?)[\s,;:-]+(\d+(?:[.,]\d+)?)\s*(?:kg|pcs|ekor|liter|dus|box|pack|jerigen|karung)?$/i);
+                            namePart = line;
+                        }
+
+                        // Cek terlebih dahulu apakah baris mengandung keterangan ganda (contoh: "Sayur Asem Kuah 50 Sayur 100")
+                        const expandedEntries = this.expandCompoundPasteEntry(namePart, qtyPart, line);
+                        if (expandedEntries && expandedEntries.length > 0) {
+                            expandedEntries.forEach(entry => {
+                                const matched = this.findBestInventoryMatchForPaste(entry.name);
+                                if (matched) {
+                                    parsedRows.push(this.createEmptyPORow({
+                                        itemId: matched.id,
+                                        searchText: matched.name,
+                                        qty: entry.qty
+                                    }));
+                                } else {
+                                    unmatched.push(`${entry.name} (${entry.qty})`);
+                                }
+                            });
+                            return;
+                        }
+
+                        // Parsing standar 1 baris = 1 SKU
+                        let singleName = '';
+                        let qtyVal = 1;
+
+                        if (line.includes('\t')) {
+                            singleName = namePart;
+                            const numMatch = String(qtyPart || '1').match(/(\d+(?:[.,]\d+)?)/);
+                            qtyVal = numMatch ? (parseFloat(numMatch[1].replace(',', '.')) || 1) : 1;
+                        } else {
+                            const matchEndQty = line.match(/^(.+?)[\s,;:-]+(\d+(?:[.,]\d+)?)\s*(?:kg|gr|gram|pcs|pc|ekor|liter|ltr|l|dus|box|pack|pak|jerigen|jrg|karung|porsi|prs|bungkus|bks|ikat|ikt)?$/i);
                             if (matchEndQty) {
-                                namePart = matchEndQty[1].trim();
+                                singleName = matchEndQty[1].trim();
                                 qtyVal = parseFloat(matchEndQty[2].replace(',', '.')) || 1;
                             } else {
-                                namePart = line.trim();
+                                singleName = line.trim();
                                 qtyVal = 1;
                             }
                         }
 
-                        const cleanName = namePart.toLowerCase();
-                        const matched = this.uniqueInventory.find(inv =>
-                            !String(inv.sku || inv.id).toUpperCase().startsWith('REJ') &&
-                            ((inv.sku || inv.id).toLowerCase() === cleanName ||
-                            (inv.name || '').toLowerCase() === cleanName ||
-                            (inv.name || '').toLowerCase().includes(cleanName) ||
-                            cleanName.includes((inv.name || '').toLowerCase()))
-                        );
+                        const matched = this.findBestInventoryMatchForPaste(singleName);
 
                         if (matched) {
                             parsedRows.push(this.createEmptyPORow({
@@ -4562,8 +4721,8 @@
                                 searchText: matched.name,
                                 qty: qtyVal
                             }));
-                        } else if (namePart) {
-                            unmatched.push(namePart);
+                        } else if (singleName) {
+                            unmatched.push(singleName);
                         }
                     });
 
