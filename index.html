@@ -3754,33 +3754,149 @@
                 parsePastedPOExcel() {
                     const raw = (this.poPasteRawText || '').trim();
                     if (!raw) return;
+
                     const lines = raw.split(/\r?\n|,/).map(l => l.trim()).filter(Boolean);
                     const matchedRows = [];
                     const unmatched = [];
 
-                    lines.forEach(line => {
-                        const parts = line.includes('\t') ? line.split('\t') : line.split(/\s+/);
-                        if (parts.length < 2) return;
-                        const qtyRaw = parts[parts.length - 1].replace(',', '.');
-                        const qty = parseFloat(qtyRaw);
-                        if (isNaN(qty) || qty <= 0) return;
-                        const namePart = parts.slice(0, parts.length - 1).join(' ').toLowerCase().trim();
-                        const found = this.uniqueInventory.find(it =>
-                            (it.name || '').toLowerCase() === namePart ||
-                            (it.sku || '').toLowerCase() === namePart ||
-                            (it.name || '').toLowerCase().includes(namePart)
+                    const normalizeText = (txt) => String(txt || '')
+                        .toLowerCase()
+                        .replace(/[^a-z0-9\s]/g, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+
+                    const unitRegex = /\s+(kg|gr|g|gram|pcs|pc|pax|pack|pak|ekor|potong|ptg|bungkus|bks|botol|btl|liter|ltr|l|ml|dus|box|ikat|porsi|prs|kaleng|klg|buah|bh|sachet|roll|tray|cup|jar|galon|tabung|karung|sak|ikat|btg|batang)$/i;
+
+                    const findSkuMatch = (query) => {
+                        const q = normalizeText(query);
+                        if (!q) return null;
+                        // 1. Exact name or SKU match
+                        let found = this.uniqueInventory.find(it =>
+                            normalizeText(it.name) === q ||
+                            normalizeText(it.sku) === q ||
+                            normalizeText(it.id) === q
                         );
-                        if (found) {
-                            matchedRows.push({ _uid: Date.now() + Math.random(), itemId: found.id, searchText: found.name, qty, dropdownOpen: false });
-                        } else {
-                            unmatched.push(namePart);
+                        if (found) return found;
+                        // 2. Partial contains match (either direction)
+                        found = this.uniqueInventory.find(it => {
+                            const n = normalizeText(it.name);
+                            return n.includes(q) || (q.length >= 4 && q.includes(n));
+                        });
+                        if (found) return found;
+                        // 3. Keyword overlap scoring (pick highest matching SKU)
+                        const words = q.split(/\s+/).filter(w => w.length >= 2);
+                        if (words.length > 0) {
+                            let bestItem = null;
+                            let bestScore = 0;
+                            this.uniqueInventory.forEach(it => {
+                                const n = normalizeText(it.name);
+                                const score = words.reduce((acc, w) => acc + (n.includes(w) ? 1 : 0), 0);
+                                if (score === words.length && score > bestScore) {
+                                    bestScore = score;
+                                    bestItem = it;
+                                }
+                            });
+                            if (bestItem) return bestItem;
                         }
+                        return null;
+                    };
+
+                    const pushRow = (sku, qty) => {
+                        if (!sku || isNaN(qty) || qty <= 0) return false;
+                        matchedRows.push({
+                            _uid: Date.now() + Math.random(),
+                            itemId: sku.id,
+                            searchText: sku.name,
+                            qty,
+                            dropdownOpen: false
+                        });
+                        return true;
+                    };
+
+                    lines.forEach(rawLine => {
+                        // Bersihkan bullet WA / penomoran di awal baris (mis. "- ", "• ", "1. ", "* ")
+                        const line = rawLine.replace(/^(\d+[\.\)]\s*|[-*•–—]+\s*)/, '').trim();
+                        if (!line) return;
+                        const lowerLine = line.toLowerCase();
+
+                        // 1. Kasus khusus: "sayur asem kuah 100 sayur 50" -> pecah menjadi 2 SKU sesuai katalog Firestore
+                        if (lowerLine.includes('sayur asem') && lowerLine.includes('kuah') && lowerLine.includes('sayur')) {
+                            const kuahMatch = line.match(/kuah\s*[:=-]?\s*(\d+(?:[.,]\d+)?)/i);
+                            const sayurMatch = line.match(/sayur\s*[:=-]?\s*(\d+(?:[.,]\d+)?)/i);
+                            let addedSpecial = false;
+
+                            if (kuahMatch) {
+                                const qtyKuah = parseFloat(kuahMatch[1].replace(',', '.'));
+                                const kuahSku = findSkuMatch('sayur asem kuah') || findSkuMatch('kuah sayur asem') || findSkuMatch('kuah');
+                                if (pushRow(kuahSku, qtyKuah)) addedSpecial = true;
+                                else if (qtyKuah > 0) unmatched.push(`Sayur Asem Kuah (${qtyKuah})`);
+                            }
+                            if (sayurMatch) {
+                                const qtySayur = parseFloat(sayurMatch[1].replace(',', '.'));
+                                const sayurSku = this.uniqueInventory.find(it => {
+                                    const n = (it.name || '').toLowerCase();
+                                    return n.includes('sayur asem') && !n.includes('kuah');
+                                }) || findSkuMatch('sayur asem sayur');
+                                if (pushRow(sayurSku, qtySayur)) addedSpecial = true;
+                                else if (qtySayur > 0) unmatched.push(`Sayur Asem Sayur (${qtySayur})`);
+                            }
+                            if (addedSpecial) return;
+                        }
+
+                        // 2. Excel Tab-separated (Nama [TAB] Qty [TAB] Satuan opsional)
+                        if (line.includes('\t')) {
+                            const cols = line.split('\t').map(p => p.trim()).filter(Boolean);
+                            if (cols.length >= 2) {
+                                let namePart = cols[0];
+                                let qty = NaN;
+                                // Cari kolom pertama yang berisi angka qty
+                                for (let i = 1; i < cols.length; i++) {
+                                    const cleanedNum = cols[i].replace(unitRegex, '').replace(',', '.').trim();
+                                    const parsed = parseFloat(cleanedNum);
+                                    if (!isNaN(parsed) && parsed > 0) {
+                                        qty = parsed;
+                                        break;
+                                    }
+                                }
+                                if (!isNaN(qty) && qty > 0) {
+                                    const found = findSkuMatch(namePart);
+                                    if (!pushRow(found, qty)) unmatched.push(namePart);
+                                    return;
+                                }
+                            }
+                        }
+
+                        // 3. Format WA umum: "Nama Barang : 10 kg" / "Nama Barang - 10 pcs" / "Nama Barang 10"
+                        const cleanedLine = line.replace(unitRegex, '').trim();
+                        const pairMatch = cleanedLine.match(/^(.+?)\s*(?:[:=–—-]|\s)\s*(\d+(?:[.,]\d+)?)$/);
+                        if (pairMatch) {
+                            const namePart = pairMatch[1].replace(/[:=–—-]+$/, '').trim();
+                            const qty = parseFloat(pairMatch[2].replace(',', '.'));
+                            if (!isNaN(qty) && qty > 0 && namePart.length >= 2) {
+                                const found = findSkuMatch(namePart);
+                                if (pushRow(found, qty)) return;
+                                // Jika tidak ketemu, lanjut cek format "10 Nama Barang"
+                            }
+                        }
+
+                        // 4. Format terbalik: "10 kg Ayam Boiler" atau "10 Ayam Boiler"
+                        const reverseMatch = line.match(/^(\d+(?:[.,]\d+)?)\s*(?:kg|gr|g|gram|pcs|pc|pax|pack|pak|ekor|potong|ptg|bungkus|bks|botol|btl|liter|ltr|l|ml|dus|box|ikat|porsi|prs)?\s+(.+)$/i);
+                        if (reverseMatch) {
+                            const qty = parseFloat(reverseMatch[1].replace(',', '.'));
+                            const namePart = reverseMatch[2].replace(/^[:=–—-]+/, '').trim();
+                            if (!isNaN(qty) && qty > 0 && namePart.length >= 2) {
+                                const found = findSkuMatch(namePart);
+                                if (pushRow(found, qty)) return;
+                            }
+                        }
+
+                        unmatched.push(line);
                     });
 
                     this.poPasteUnmatched = unmatched;
                     if (matchedRows.length > 0) {
                         this.newPO.items = matchedRows;
-                        this.showToast(`${matchedRows.length} item berhasil dimuat dari teks yang ditempel.`);
+                        this.showToast(`${matchedRows.length} item berhasil dimuat & dicocokkan otomatis dengan SKU Firestore.`);
                     } else {
                         this.showToast('Tidak ada item yang cocok dengan katalog Firestore.');
                     }
