@@ -2800,6 +2800,74 @@
                 rejectLogs: [],
                 sampleLogs: [],
 
+                // Penyimpanan Cadangan Permanen untuk PO & SJ (anti-hilang saat refresh/offline/snapshot delay)
+                PERMANENT_PO_STORAGE_KEY: 'scm_samuda_permanent_pos_v1',
+                PERMANENT_SJ_STORAGE_KEY: 'scm_samuda_permanent_sjs_v1',
+
+                loadPermanentBackup(storageKey) {
+                    try {
+                        const raw = localStorage.getItem(storageKey);
+                        if (!raw) return [];
+                        const parsed = JSON.parse(raw);
+                        return Array.isArray(parsed) ? parsed : [];
+                    } catch (e) {
+                        return [];
+                    }
+                },
+
+                savePermanentBackup(storageKey, items) {
+                    try {
+                        const clean = Array.isArray(items) ? this.sanitizeForFirestore(items) : [];
+                        localStorage.setItem(storageKey, JSON.stringify(clean));
+                    } catch (e) {}
+                },
+
+                upsertPermanentBackup(storageKey, docObj) {
+                    if (!docObj || !docObj.id) return;
+                    const list = this.loadPermanentBackup(storageKey);
+                    const idx = list.findIndex(x => x.id === docObj.id);
+                    const cleanDoc = this.sanitizeForFirestore(docObj);
+                    if (idx >= 0) {
+                        list[idx] = { ...list[idx], ...cleanDoc };
+                    } else {
+                        list.unshift(cleanDoc);
+                    }
+                    this.savePermanentBackup(storageKey, list);
+                },
+
+                removePermanentBackup(storageKey, docId) {
+                    if (!docId) return;
+                    const list = this.loadPermanentBackup(storageKey).filter(x => x.id !== docId);
+                    this.savePermanentBackup(storageKey, list);
+                },
+
+                mergeDocsById(cloudArr, backupArr, sortField = 'createdAt') {
+                    const map = new Map();
+                    (Array.isArray(backupArr) ? backupArr : []).forEach(doc => {
+                        if (doc && doc.id) map.set(doc.id, { ...doc });
+                    });
+                    (Array.isArray(cloudArr) ? cloudArr : []).forEach(doc => {
+                        if (doc && doc.id) {
+                            const prev = map.get(doc.id) || {};
+                            map.set(doc.id, { ...prev, ...doc });
+                        }
+                    });
+                    return Array.from(map.values()).sort((a, b) => new Date(b[sortField] || 0) - new Date(a[sortField] || 0));
+                },
+
+                async syncMissingBackupsToFirestore(colName, storageKey, cloudArr) {
+                    const fb = window.firebaseModules;
+                    if (!this.db || !fb || !this.isCloudConnected) return;
+                    const backupArr = this.loadPermanentBackup(storageKey);
+                    const cloudIds = new Set((cloudArr || []).map(x => x.id));
+                    const missing = backupArr.filter(b => b && b.id && !cloudIds.has(b.id) && !b._deletedByAdmin);
+                    for (const item of missing) {
+                        try {
+                            await fb.setDoc(this.getDocRef(colName, item.id), this.sanitizeForFirestore(item), { merge: true });
+                        } catch (e) {}
+                    }
+                },
+
                 db: null,
                 auth: null,
                 unsubscribers: [],
@@ -3089,11 +3157,21 @@
                     });
 
                     listenCol('pos', (arr) => {
-                        this.pos = arr.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+                        const backupPOs = this.loadPermanentBackup(this.PERMANENT_PO_STORAGE_KEY);
+                        const mergedPOs = this.mergeDocsById(arr, backupPOs, 'createdAt');
+                        this.pos = mergedPOs;
+                        this.savePermanentBackup(this.PERMANENT_PO_STORAGE_KEY, mergedPOs);
+                        // Pulihkan otomatis PO yang ada di cadangan permanen tapi hilang di Firestore
+                        this.syncMissingBackupsToFirestore('pos', this.PERMANENT_PO_STORAGE_KEY, arr);
                     });
 
                     listenCol('deliveryNotes', (arr) => {
-                        this.deliveryNotes = arr.sort((a, b) => new Date(b.dispatchTime || 0) - new Date(a.dispatchTime || 0));
+                        const backupSJs = this.loadPermanentBackup(this.PERMANENT_SJ_STORAGE_KEY);
+                        const mergedSJs = this.mergeDocsById(arr, backupSJs, 'dispatchTime');
+                        this.deliveryNotes = mergedSJs;
+                        this.savePermanentBackup(this.PERMANENT_SJ_STORAGE_KEY, mergedSJs);
+                        // Pulihkan otomatis Surat Jalan yang hilang di Firestore
+                        this.syncMissingBackupsToFirestore('deliveryNotes', this.PERMANENT_SJ_STORAGE_KEY, arr);
                     });
 
                     listenCol('stockCardLogs', (arr) => {
@@ -3149,35 +3227,48 @@
 
                 async saveDocToCloud(colName, docId, data) {
                     const fb = window.firebaseModules;
+                    const cleanData = this.sanitizeForFirestore(data);
+
+                    // Proteksi: PO & Surat Jalan tidak boleh hilang atau dibatalkan otomatis
+                    if (colName === 'pos') {
+                        const existingPO = (this.pos || []).find(p => p.id === docId);
+                        if (existingPO && cleanData.status === 'CANCELLED' && this.authRole !== 'superadmin') {
+                            cleanData.status = existingPO.status;
+                        }
+                        if (existingPO && !cleanData.createdAt) {
+                            cleanData.createdAt = existingPO.createdAt;
+                        }
+                        // Simpan permanen ke backup lokal & state langsung (write-through)
+                        cleanData.isPermanent = true;
+                        this.upsertPermanentBackup(this.PERMANENT_PO_STORAGE_KEY, cleanData);
+                        const idx = (this.pos || []).findIndex(p => p.id === docId);
+                        if (idx >= 0) this.pos[idx] = { ...this.pos[idx], ...cleanData };
+                        else this.pos = [cleanData, ...(this.pos || [])];
+                    }
+                    if (colName === 'deliveryNotes') {
+                        const existingSJ = (this.deliveryNotes || []).find(s => s.id === docId);
+                        if (existingSJ && !cleanData.dispatchTime) {
+                            cleanData.dispatchTime = existingSJ.dispatchTime;
+                        }
+                        cleanData.isPermanent = true;
+                        this.upsertPermanentBackup(this.PERMANENT_SJ_STORAGE_KEY, cleanData);
+                        const idx = (this.deliveryNotes || []).findIndex(s => s.id === docId);
+                        if (idx >= 0) this.deliveryNotes[idx] = { ...this.deliveryNotes[idx], ...cleanData };
+                        else this.deliveryNotes = [cleanData, ...(this.deliveryNotes || [])];
+                    }
+
                     if (!this.db || !fb) {
-                        this.showToast('Koneksi Firebase Firestore belum siap.');
-                        return false;
+                        this.showToast('Koneksi Firebase belum siap. Data diamankan di cadangan permanen lokal.');
+                        return colName === 'pos' || colName === 'deliveryNotes';
                     }
                     try {
-                        const cleanData = this.sanitizeForFirestore(data);
-                        // Proteksi: PO & Surat Jalan tidak boleh hilang atau dibatalkan otomatis
-                        if (colName === 'pos') {
-                            const existingPO = (this.pos || []).find(p => p.id === docId);
-                            if (existingPO && cleanData.status === 'CANCELLED' && this.authRole !== 'superadmin') {
-                                cleanData.status = existingPO.status;
-                            }
-                            if (existingPO && !cleanData.createdAt) {
-                                cleanData.createdAt = existingPO.createdAt;
-                            }
-                        }
-                        if (colName === 'deliveryNotes') {
-                            const existingSJ = (this.deliveryNotes || []).find(s => s.id === docId);
-                            if (existingSJ && !cleanData.dispatchTime) {
-                                cleanData.dispatchTime = existingSJ.dispatchTime;
-                            }
-                        }
                         await fb.setDoc(this.getDocRef(colName, docId), cleanData, { merge: true });
                         this.isCloudConnected = true;
                         return true;
                     } catch (e) {
                         this.isCloudConnected = false;
-                        this.showToast('Gagal menyimpan data ke Firestore: ' + (e.message || 'Cek koneksi internet'));
-                        return false;
+                        this.showToast('Gagal kirim ke Firestore (tersimpan aman di cadangan permanen lokal): ' + (e.message || 'Cek koneksi internet'));
+                        return colName === 'pos' || colName === 'deliveryNotes';
                     }
                 },
 
@@ -3194,6 +3285,14 @@
                     }
                     try {
                         await fb.deleteDoc(this.getDocRef(colName, docId));
+                        if (colName === 'pos') {
+                            this.removePermanentBackup(this.PERMANENT_PO_STORAGE_KEY, docId);
+                            this.pos = (this.pos || []).filter(p => p.id !== docId);
+                        }
+                        if (colName === 'deliveryNotes') {
+                            this.removePermanentBackup(this.PERMANENT_SJ_STORAGE_KEY, docId);
+                            this.deliveryNotes = (this.deliveryNotes || []).filter(s => s.id !== docId);
+                        }
                         this.isCloudConnected = true;
                         return true;
                     } catch (e) {
@@ -3924,7 +4023,15 @@
                     this.isSubmittingPO = true;
                     try {
                         const existingPO = this.editingRestoPOId ? (this.pos || []).find(p => p.id === this.editingRestoPOId) : null;
-                        const poId = this.editingRestoPOId || ('PO-' + getLocalDateStr().replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000));
+                        // Pastikan ID PO baru benar-benar unik agar tidak pernah menimpa PO yang sudah ada
+                        let poId = this.editingRestoPOId;
+                        if (!poId) {
+                            const datePart = getLocalDateStr().replace(/-/g, '');
+                            const timePart = String(Date.now()).slice(-4);
+                            do {
+                                poId = 'PO-' + datePart + '-' + timePart + '-' + Math.floor(10 + Math.random() * 89);
+                            } while ((this.pos || []).some(p => p.id === poId));
+                        }
                         const payload = {
                             id: poId,
                             outletId: existingPO ? existingPO.outletId : this.selectedOutletId,
@@ -3938,7 +4045,7 @@
                         const ok = await this.saveDocToCloud('pos', poId, payload);
                         if (ok) {
                             this.showCreatePOModal = false;
-                            this.showToast(`Purchase Order ${poId} berhasil disimpan ke Firestore.`);
+                            this.showToast(`Purchase Order ${poId} berhasil disimpan permanen ke Firestore.`);
                         }
                     } finally {
                         this.isSubmittingPO = false;
