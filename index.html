@@ -1257,7 +1257,7 @@
                                                     <td class="p-2.5 text-center font-mono font-extrabold text-rose-600" x-text="formatQty(Number(it.qtyReceived) - Number(it.qtyShipped)) + ' ' + getItemUnit(it.itemId, it.unit)"></td>
                                                     <td class="p-2.5 text-center">
                                                         <span x-show="Number(it.qtyReceived) < Number(it.qtyShipped)" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]" x-text="'+' + formatQty(Number(it.qtyShipped) - Number(it.qtyReceived)) + ' Retur ke CK'"></span>
-                                                        <span x-show="Number(it.qtyReceived) > Number(it.qtyShipped)" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">Kelebihan Terima</span>
+                                                        <span x-show="Number(it.qtyReceived) > Number(it.qtyShipped)" class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[10px]" x-text="'-' + formatQty(Number(it.qtyReceived) - Number(it.qtyShipped)) + ' Potong Stok CK'"></span>
                                                     </td>
                                                 </tr>
                                             </template>
@@ -2265,7 +2265,7 @@
                                         <td class="p-3 text-center">
                                             <span x-show="Number(rItem.qtyReceived) === Number(rItem.qtyShipped)" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">Sesuai</span>
                                             <span x-show="Number(rItem.qtyReceived) < Number(rItem.qtyShipped)" class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[10px]" x-text="'Kurang ' + formatQty(Number(rItem.qtyShipped) - Number(rItem.qtyReceived)) + ' (Retur CK)'"></span>
-                                            <span x-show="Number(rItem.qtyReceived) > Number(rItem.qtyShipped)" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]" x-text="'Lebih +' + formatQty(Number(rItem.qtyReceived) - Number(rItem.qtyShipped))"></span>
+                                            <span x-show="Number(rItem.qtyReceived) > Number(rItem.qtyShipped)" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]" x-text="'Lebih +' + formatQty(Number(rItem.qtyReceived) - Number(rItem.qtyShipped)) + ' (Potong Stok CK)'"></span>
                                         </td>
                                     </tr>
                                 </template>
@@ -4192,6 +4192,9 @@
                             if (received < shipped) {
                                 const diff = shipped - received;
                                 await this.adjustInventoryStock(rItem.itemId, diff, 'RETURN_DISCREPANCY', sj.id, `Retur selisih SJ dari ${this.getOutletName(sj.outletId)}`);
+                            } else if (received > shipped) {
+                                const excess = received - shipped;
+                                await this.adjustInventoryStock(rItem.itemId, -excess, 'DISPATCH_SJ', sj.id, `Kelebihan terima SJ di ${this.getOutletName(sj.outletId)} (Otomatis potong stok CK)`);
                             }
                         }
 
@@ -4210,7 +4213,7 @@
                             await this.saveDocToCloud('pos', linkedPO.id, { ...linkedPO, status: 'COMPLETED' });
                         }
                         this.showReceiveModal = false;
-                        this.showToast(hasDiscrepancy ? 'Penerimaan dikonfirmasi dengan selisih. Kekurangan otomatis diretur ke stok CK.' : 'Penerimaan barang sesuai & Surat Jalan selesai.');
+                        this.showToast(hasDiscrepancy ? 'Penerimaan dikonfirmasi dengan selisih. Stok CK otomatis disesuaikan (kurang retur / lebih potong).' : 'Penerimaan barang sesuai & Surat Jalan selesai.');
                     } finally {
                         this.isSavingReceipt = false;
                     }
