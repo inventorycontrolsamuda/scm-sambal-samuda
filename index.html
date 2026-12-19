@@ -551,7 +551,7 @@
                     <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2 bg-emerald-50/60">
                         <div>
                             <h3 class="font-extrabold text-sm text-slate-900"><i class="fa-solid fa-truck-ramp-box text-emerald-600 mr-2"></i> Penerimaan Barang &amp; Surat Jalan Outlet</h3>
-                            <p class="text-[11px] text-slate-500">Periksa kesesuaian fisik barang dan konfirmasi penerimaan Surat Jalan. Selisih kurang otomatis dikembalikan ke stok CK.</p>
+                            <p class="text-[11px] text-slate-500">Periksa kesesuaian fisik barang dan konfirmasi penerimaan Surat Jalan. Selisih kurang otomatis dikembalikan ke stok CK, dan selisih lebih otomatis memotong stok CK.</p>
                         </div>
                         <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800" x-text="incomingShipmentsForResto.length + ' Surat Jalan'"></span>
                     </div>
@@ -1212,7 +1212,7 @@
                     <div class="px-6 py-4 border-b border-slate-100 bg-rose-50/70 flex justify-between items-center">
                         <div>
                             <h3 class="font-extrabold text-base text-slate-900"><i class="fa-solid fa-triangle-exclamation text-rose-600 mr-2"></i> Laporan Selisih Penerimaan Surat Jalan</h3>
-                            <p class="text-[11px] text-slate-600">Selisih kurang otomatis mengembalikan stok ke gudang Central Kitchen &amp; tercatat di Kartu Stok</p>
+                            <p class="text-[11px] text-slate-600">Selisih kurang otomatis mengembalikan stok ke gudang Central Kitchen, dan selisih lebih otomatis memotong stok Central Kitchen &amp; tercatat di Kartu Stok</p>
                         </div>
                         <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800" x-text="discrepancySJs.length + ' Laporan Selisih'"></span>
                     </div>
@@ -3158,7 +3158,21 @@
 
                     listenCol('pos', (arr) => {
                         const backupPOs = this.loadPermanentBackup(this.PERMANENT_PO_STORAGE_KEY);
-                        const mergedPOs = this.mergeDocsById(arr, backupPOs, 'createdAt');
+                        const mergedPOs = this.mergeDocsById(arr, backupPOs, 'createdAt').map(po => {
+                            // Proteksi ketat: PO yang sudah punya Surat Jalan (sjId) atau sudah selesai (COMPLETED)
+                            // tidak boleh dibatalkan atau hilang secara otomatis
+                            if (po && po.status === 'CANCELLED' && !po.cancelledExplicitlyByAdmin) {
+                                if (po.sjId) {
+                                    const linkedSJ = (this.deliveryNotes || []).find(s => s.id === po.sjId);
+                                    if (linkedSJ && (linkedSJ.status === 'DELIVERED' || linkedSJ.status === 'DISCREPANCY')) {
+                                        return { ...po, status: 'COMPLETED' };
+                                    }
+                                    return { ...po, status: 'SHIPPED' };
+                                }
+                                return { ...po, status: 'PENDING' };
+                            }
+                            return po;
+                        });
                         this.pos = mergedPOs;
                         this.savePermanentBackup(this.PERMANENT_PO_STORAGE_KEY, mergedPOs);
                         // Pulihkan otomatis PO yang ada di cadangan permanen tapi hilang di Firestore
@@ -3234,6 +3248,9 @@
                         const existingPO = (this.pos || []).find(p => p.id === docId);
                         if (existingPO && cleanData.status === 'CANCELLED' && this.authRole !== 'superadmin') {
                             cleanData.status = existingPO.status;
+                        }
+                        if (cleanData.status === 'CANCELLED' && this.authRole === 'superadmin') {
+                            cleanData.cancelledExplicitlyByAdmin = true;
                         }
                         if (existingPO && !cleanData.createdAt) {
                             cleanData.createdAt = existingPO.createdAt;
@@ -4210,7 +4227,17 @@
                         await this.saveDocToCloud('deliveryNotes', sj.id, updatedSJ);
                         const linkedPO = (this.pos || []).find(p => p.id === sj.poId);
                         if (linkedPO) {
-                            await this.saveDocToCloud('pos', linkedPO.id, { ...linkedPO, status: 'COMPLETED' });
+                            await this.saveDocToCloud('pos', linkedPO.id, { ...linkedPO, status: 'COMPLETED', sjId: sj.id, completedAt: new Date().toISOString() });
+                        } else if (sj.poId) {
+                            // Fallback pengaman jika PO sempat terlepas dari state lokal saat refresh
+                            await this.saveDocToCloud('pos', sj.poId, {
+                                id: sj.poId,
+                                outletId: sj.outletId,
+                                status: 'COMPLETED',
+                                sjId: sj.id,
+                                completedAt: new Date().toISOString(),
+                                isPermanent: true
+                            });
                         }
                         this.showReceiveModal = false;
                         this.showToast(hasDiscrepancy ? 'Penerimaan dikonfirmasi dengan selisih. Stok CK otomatis disesuaikan (kurang retur / lebih potong).' : 'Penerimaan barang sesuai & Surat Jalan selesai.');
@@ -4675,7 +4702,12 @@
 
                 async saveAdminEditedPO() {
                     if (!this.adminEditingPO) return;
-                    await this.saveDocToCloud('pos', this.adminEditingPO.id, this.adminEditingPO);
+                    const payload = {
+                        ...this.adminEditingPO,
+                        updatedAt: new Date().toISOString(),
+                        cancelledExplicitlyByAdmin: this.adminEditingPO.status === 'CANCELLED'
+                    };
+                    await this.saveDocToCloud('pos', payload.id, payload);
                     this.showAdminEditPOModal = false;
                     this.showToast('Perubahan PO disimpan ke Firestore.');
                 },
