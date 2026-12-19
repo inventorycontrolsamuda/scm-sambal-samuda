@@ -1147,7 +1147,7 @@
                             <input type="text" x-model="rawMatSearch" placeholder="Cari nama / SKU..." class="border border-slate-300 rounded-xl px-3 py-1.5 bg-white">
                             <select x-model="rawMatCategory" class="border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-semibold">
                                 <option value="">Semua Kategori</option>
-                                <template x-for="cat in categories" :key="cat"><option :value="cat" x-text="cat"></option></template>
+                                <template x-for="cat in allCategories" :key="cat"><option :value="cat" x-text="cat"></option></template>
                             </select>
                             <select x-model="rawMatStatusFilter" class="border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-semibold">
                                 <option value="">Semua Status</option>
@@ -1321,7 +1321,7 @@
                                 <div class="col-span-1 lg:col-span-2">
                                     <select x-model="stockCardFilter.category" class="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white font-semibold">
                                         <option value="">Semua Kategori</option>
-                                        <template x-for="cat in categories" :key="cat">
+                                        <template x-for="cat in allCategories" :key="cat">
                                             <option :value="cat" x-text="cat"></option>
                                         </template>
                                     </select>
@@ -1622,7 +1622,7 @@
                         <input type="text" x-model="superAdminInvSearch" placeholder="Cari SKU / nama produk..." class="border border-slate-300 rounded-xl px-3 py-1.5 bg-white">
                         <select x-model="superAdminInvCategory" class="border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-semibold">
                             <option value="">Semua Kategori</option>
-                            <template x-for="cat in categories" :key="cat"><option :value="cat" x-text="cat"></option></template>
+                            <template x-for="cat in allCategories" :key="cat"><option :value="cat" x-text="cat"></option></template>
                         </select>
                     </div>
                     <div class="overflow-x-auto">
@@ -2395,7 +2395,8 @@
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Kategori</label>
                     <select x-model="newItemForm.category" class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50 font-medium">
-                        <template x-for="cat in categories" :key="cat">
+                        <option value="">-- Pilih Kategori --</option>
+                        <template x-for="cat in allCategories" :key="cat">
                             <option :value="cat" x-text="cat"></option>
                         </template>
                     </select>
@@ -3388,9 +3389,29 @@
                     }).sort((a, b) => String(a.sku || a.id).localeCompare(String(b.sku || b.id)));
                 },
 
+                get allCategories() {
+                    const set = new Set(Array.isArray(this.categories) ? this.categories.filter(Boolean) : []);
+                    (this.inventory || []).forEach(it => {
+                        if (it && it.category) set.add(String(it.category).trim());
+                    });
+                    if (this.newItemForm && this.newItemForm.category) {
+                        set.add(String(this.newItemForm.category).trim());
+                    }
+                    return Array.from(set).sort((a, b) => a.localeCompare(b));
+                },
                 getItemById(id) {
                     if (!id) return null;
-                    return (this.inventory || []).find(i => i.id === id || i.sku === id) || null;
+                    const s = String(id).trim();
+                    const sl = s.toLowerCase();
+                    return (this.inventory || []).find(i =>
+                        i && (
+                            i.id === s ||
+                            i.sku === s ||
+                            String(i.id || '').toLowerCase() === sl ||
+                            String(i.sku || '').toLowerCase() === sl ||
+                            String(i.name || '').toLowerCase() === sl
+                        )
+                    ) || null;
                 },
                 getItemName(id, fallback = '') {
                     const item = this.getItemById(id);
@@ -4092,6 +4113,18 @@
                         this.showToast(`PO ${poId} diamankan di cadangan lokal & akan otomatis disinkronkan saat koneksi kembali online.`);
                     }
                 },
+                viewPODetail(po) {
+                    if (!po) return;
+                    if (po.sjId) {
+                        const sj = (this.deliveryNotes || []).find(s => s.id === po.sjId);
+                        if (sj) {
+                            this.openPrintSJModal(sj);
+                            return;
+                        }
+                    }
+                    this.selectedPOForDetail = po;
+                    this.showPODetailModal = true;
+                },
                 closePODetailModal() {
                     this.showPODetailModal = false;
                     this.selectedPOForDetail = null;
@@ -4293,8 +4326,21 @@
                     const sp = this.poultrySplitForm.species;
                     if (sp === 'ayam_utuh') return;
                     const inv = this.uniqueInventory;
-                    const dada = inv.find(i => (i.name || '').toLowerCase().includes(sp) && (i.name || '').toLowerCase().includes('dada') && !(i.name || '').toLowerCase().includes('reject'));
-                    const paha = inv.find(i => (i.name || '').toLowerCase().includes(sp) && (i.name || '').toLowerCase().includes('paha') && !(i.name || '').toLowerCase().includes('reject'));
+                    const speciesAliases = {
+                        broiler: ['boiler', 'broiler'],
+                        bebek: ['bebek'],
+                        pejantan: ['pejantan']
+                    };
+                    const aliases = speciesAliases[sp] || [sp];
+                    const matchSpecies = (name) => aliases.some(k => name.includes(k));
+                    const dada = inv.find(i => {
+                        const nm = (i.name || '').toLowerCase();
+                        return matchSpecies(nm) && nm.includes('dada') && !nm.includes('reject');
+                    });
+                    const paha = inv.find(i => {
+                        const nm = (i.name || '').toLowerCase();
+                        return matchSpecies(nm) && nm.includes('paha') && !nm.includes('reject');
+                    });
                     const rej = this.availableRejectSkus[0];
                     this.poultrySplitForm.dadaSkuId = dada?.id || '';
                     this.poultrySplitForm.pahaSkuId = paha?.id || '';
@@ -4391,13 +4437,13 @@
                 openAddItemModal() {
                     this.isEditingItem = false;
                     this.editingItemId = '';
-                    this.newItemForm = { sku: '', name: '', category: this.categories[0] || 'Umum', stock: 0, minStock: 10, unit: 'kg', altUnit: '', conversionFactor: 0 };
+                    this.newItemForm = { sku: '', name: '', category: this.allCategories[0] || 'Umum', stock: 0, minStock: 10, unit: 'kg', altUnit: '', conversionFactor: 0 };
                     this.showAddItemModal = true;
                 },
                 openEditItemModal(it) {
                     this.isEditingItem = true;
                     this.editingItemId = it.id;
-                    this.newItemForm = { ...it };
+                    this.newItemForm = { ...it, category: it.category || this.allCategories[0] || '' };
                     this.showEditItemModal = true;
                 },
                 closeItemModal() {
