@@ -2800,12 +2800,30 @@
                 stockCardLogs: [],
                 rejectLogs: [],
                 sampleLogs: [],
-
-                // Penyimpanan Cadangan Permanen untuk PO & SJ (anti-hilang saat refresh/offline/snapshot delay)
+                // Penyimpanan Cadangan Permanen untuk PO, SJ & Kartu Stok (anti-hilang saat refresh/offline/snapshot delay)
                 PERMANENT_PO_STORAGE_KEY: 'scm_samuda_permanent_pos_v1',
                 PERMANENT_SJ_STORAGE_KEY: 'scm_samuda_permanent_sjs_v1',
+                PERMANENT_STOCKLOG_STORAGE_KEY: 'scm_samuda_permanent_stocklogs_v1',
                 ADMIN_DELETED_PO_KEY: 'scm_samuda_admin_deleted_pos_v1',
                 ADMIN_DELETED_SJ_KEY: 'scm_samuda_admin_deleted_sjs_v1',
+                _stockLogSeq: 0,
+
+                sanitizeForFirestore(value) {
+                    if (value === undefined) return null;
+                    if (value === null || typeof value !== 'object') {
+                        return (typeof value === 'number' && !Number.isFinite(value)) ? 0 : value;
+                    }
+                    if (Array.isArray(value)) {
+                        return value.map(item => this.sanitizeForFirestore(item));
+                    }
+                    const out = {};
+                    Object.keys(value).forEach((k) => {
+                        const v = value[k];
+                        if (v === undefined || typeof v === 'function') return;
+                        out[k] = this.sanitizeForFirestore(v);
+                    });
+                    return out;
+                },
 
                 loadDeletedIds(storageKey) {
                     try {
@@ -3195,20 +3213,22 @@
                     listenCol('pos', (arr) => {
                         const backupPOs = this.loadPermanentBackup(this.PERMANENT_PO_STORAGE_KEY);
                         const mergedPOs = this.mergeDocsById(arr, backupPOs, 'createdAt', this.ADMIN_DELETED_PO_KEY).map(po => {
+                            const linkedSJ = (this.deliveryNotes || []).find(s => (po.sjId && s.id === po.sjId) || s.poId === po.id);
                             if (po && po.status === 'CANCELLED' && !po.cancelledExplicitlyByAdmin) {
                                 let fixedStatus = 'PENDING';
-                                if (po.sjId) {
-                                    const linkedSJ = (this.deliveryNotes || []).find(s => s.id === po.sjId);
-                                    if (linkedSJ && (linkedSJ.status === 'DELIVERED' || linkedSJ.status === 'DISCREPANCY')) {
-                                        fixedStatus = 'COMPLETED';
-                                    } else {
-                                        fixedStatus = 'SHIPPED';
-                                    }
+                                if (linkedSJ) {
+                                    fixedStatus = (linkedSJ.status === 'DELIVERED' || linkedSJ.status === 'DISCREPANCY') ? 'COMPLETED' : 'SHIPPED';
+                                } else if (po.sjId) {
+                                    fixedStatus = 'SHIPPED';
                                 }
                                 const fixedPO = { ...po, status: fixedStatus };
-                                // Otomatis pulihkan ke Firestore jika status CANCELLED bukan dari Super Admin
                                 this.saveDocToCloud('pos', po.id, fixedPO);
                                 return fixedPO;
+                            }
+                            if (linkedSJ && (linkedSJ.status === 'DELIVERED' || linkedSJ.status === 'DISCREPANCY') && po.status !== 'COMPLETED') {
+                                const completedPO = { ...po, status: 'COMPLETED', sjId: po.sjId || linkedSJ.id };
+                                this.saveDocToCloud('pos', po.id, completedPO);
+                                return completedPO;
                             }
                             return po;
                         });
@@ -3219,14 +3239,40 @@
 
                     listenCol('deliveryNotes', (arr) => {
                         const backupSJs = this.loadPermanentBackup(this.PERMANENT_SJ_STORAGE_KEY);
-                        const mergedSJs = this.mergeDocsById(arr, backupSJs, 'dispatchTime', this.ADMIN_DELETED_SJ_KEY);
+                        const mergedSJs = this.mergeDocsById(arr, backupSJs, 'dispatchTime', this.ADMIN_DELETED_SJ_KEY).map(sj => {
+                            // Jangan biarkan SJ dianggap diterima otomatis jika belum pernah dikonfirmasi oleh penerima resto
+                            if ((sj.status === 'DELIVERED' || sj.status === 'DISCREPANCY') && !sj.receivedTime && !sj.receiverName) {
+                                return { ...sj, status: 'IN_TRANSIT' };
+                            }
+                            return sj;
+                        });
                         this.deliveryNotes = mergedSJs;
                         this.savePermanentBackup(this.PERMANENT_SJ_STORAGE_KEY, mergedSJs);
                         this.syncMissingBackupsToFirestore('deliveryNotes', this.PERMANENT_SJ_STORAGE_KEY, arr, this.ADMIN_DELETED_SJ_KEY);
+
+                        // Sinkronkan status PO ke COMPLETED jika SJ terkait sudah diterima resto
+                        let poChanged = false;
+                        const updatedPOs = (this.pos || []).map(po => {
+                            const linkedSJ = mergedSJs.find(s => (po.sjId && s.id === po.sjId) || s.poId === po.id);
+                            if (linkedSJ && (linkedSJ.status === 'DELIVERED' || linkedSJ.status === 'DISCREPANCY') && po.status !== 'COMPLETED') {
+                                poChanged = true;
+                                const fixedPO = { ...po, status: 'COMPLETED', sjId: po.sjId || linkedSJ.id };
+                                this.saveDocToCloud('pos', po.id, fixedPO);
+                                return fixedPO;
+                            }
+                            return po;
+                        });
+                        if (poChanged) {
+                            this.pos = updatedPOs;
+                            this.savePermanentBackup(this.PERMANENT_PO_STORAGE_KEY, updatedPOs);
+                        }
                     });
 
                     listenCol('stockCardLogs', (arr) => {
-                        this.stockCardLogs = arr.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+                        const backupLogs = this.loadPermanentBackup(this.PERMANENT_STOCKLOG_STORAGE_KEY);
+                        const mergedLogs = this.mergeDocsById(arr, backupLogs, 'timestamp');
+                        this.stockCardLogs = mergedLogs;
+                        this.savePermanentBackup(this.PERMANENT_STOCKLOG_STORAGE_KEY, mergedLogs);
                     });
 
                     listenCol('rejectLogs', (arr) => {
@@ -3260,19 +3306,8 @@
                                 foundCats.push(...docItem.list);
                             }
                         });
-                        if (foundCats.length > 0) {
-                            this.categories = [...new Set(foundCats)];
-                        }
+                        if (foundCats.length > 0) this.categories = Array.from(new Set(foundCats));
                     });
-                },
-
-                sanitizeForFirestore(obj) {
-                    if (obj === null || obj === undefined) return null;
-                    try {
-                        return JSON.parse(JSON.stringify(obj));
-                    } catch (e) {
-                        return obj;
-                    }
                 },
 
                 async saveDocToCloud(colName, docId, data) {
@@ -3292,6 +3327,8 @@
                     } else if (colName === 'deliveryNotes') {
                         this.unmarkDeletedByAdmin(this.ADMIN_DELETED_SJ_KEY, docId);
                         this.upsertPermanentBackup(this.PERMANENT_SJ_STORAGE_KEY, cleanData);
+                    } else if (colName === 'stockCardLogs') {
+                        this.upsertPermanentBackup(this.PERMANENT_STOCKLOG_STORAGE_KEY, cleanData);
                     }
 
                     if (!this.db || !fb) {
@@ -3867,6 +3904,7 @@
                     this.openConfirm('Hapus Riwayat Kartu Stok', `Hapus ${this.filteredStockCardLogs.length} log mutasi yang sedang terfilter dari Firestore?`, async () => {
                         for (const l of this.filteredStockCardLogs) {
                             await this.deleteDocFromCloud('stockCardLogs', l.id);
+                            this.removePermanentBackup(this.PERMANENT_STOCKLOG_STORAGE_KEY, l.id);
                         }
                         this.showToast('Log kartu stok terfilter telah dihapus.');
                     });
@@ -3939,7 +3977,7 @@
                         }
                     }
 
-                    const logId = 'LOG-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+                    const logId = 'LOG-' + Date.now() + '-' + (++this._stockLogSeq) + '-' + Math.floor(Math.random() * 1000);
                     await this.saveDocToCloud('stockCardLogs', logId, {
                         id: logId,
                         itemId: item.id,
