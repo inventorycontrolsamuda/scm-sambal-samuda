@@ -2113,11 +2113,12 @@
                             <option value="broiler">Ayam Boiler (Potong)</option>
                             <option value="bebek">Bebek Ungkep (Potong)</option>
                             <option value="pejantan">Ayam Pejantan (Potong)</option>
-                            <option value="ayam_utuh">Ayam Utuh (INV-04)</option>
+                            <option value="ayam_boiler_utuh">Ayam Boiler Utuh</option>
+                            <option value="ayam_pejantan_utuh">Ayam Pejantan Utuh</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block font-bold mb-1" x-text="poultrySplitForm.species === 'ayam_utuh' ? 'Jumlah Ayam Utuh Masuk' : 'Jumlah Ekor Produksi'"></label>
+                        <label class="block font-bold mb-1" x-text="isWholePoultrySpecies() ? 'Jumlah Ekor Utuh Masuk' : 'Jumlah Ekor Produksi'"></label>
                         <input type="number" min="1" x-model.number="poultrySplitForm.totalWhole" @input="autoSplitPoultryHalves()" class="w-full border rounded-xl p-2 text-center font-extrabold">
                     </div>
                     <div>
@@ -2126,19 +2127,28 @@
                     </div>
                 </div>
 
-                <div x-show="poultrySplitForm.species === 'ayam_utuh'" class="p-4 rounded-2xl border border-emerald-300 bg-emerald-50/80 space-y-2">
+                <div x-show="isWholePoultrySpecies()" class="p-4 rounded-2xl border border-emerald-300 bg-emerald-50/80 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="font-extrabold text-emerald-950">
                             <i class="fa-solid fa-circle-plus text-emerald-700 mr-1"></i>
-                            Masuk Stok Produksi: <span class="font-mono text-red-700" x-text="(getWholePoultryItem()?.sku || 'INV-04') + ' - ' + (getWholePoultryItem()?.name || 'Ayam Utuh')"></span>
+                            Masuk Stok Produksi: <span class="font-mono text-red-700" x-text="poultrySplitForm.species === 'ayam_boiler_utuh' ? 'Ayam Boiler Utuh' : 'Ayam Pejantan Utuh'"></span>
                         </span>
                         <span x-show="getWholePoultryItem()" class="px-2.5 py-0.5 rounded-full bg-white border border-emerald-300 font-mono font-bold text-[11px] text-slate-800"
                               x-text="'Stok Saat Ini: ' + formatQty(getWholePoultryItem()?.stock || 0) + ' ' + (getWholePoultryItem()?.unit || 'ekor')"></span>
                     </div>
-                    <p class="text-[11px] text-emerald-900">Jumlah di atas akan langsung <b>menambah stok Ayam Utuh (INV-04)</b> di Firestore.</p>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-600 mb-1">Pilih SKU Ayam Utuh (Otomatis dari Firestore):</label>
+                        <select x-model="poultrySplitForm.wholeSkuId" class="w-full border border-emerald-300 rounded-lg p-2 bg-white text-xs font-bold text-slate-800">
+                            <option value="">-- Pilih SKU Ayam Utuh --</option>
+                            <template x-for="sku in uniqueInventory" :key="sku.id">
+                                <option :value="sku.id" x-text="(sku.sku || sku.id) + ' - ' + sku.name + ' (Stok: ' + formatQty(sku.stock) + ' ' + sku.unit + ')'"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <p class="text-[11px] text-emerald-900">Jumlah di atas akan langsung <b>menambah stok SKU terpilih</b> di Firestore.</p>
                 </div>
 
-                <div x-show="poultrySplitForm.species !== 'ayam_utuh'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div x-show="!isWholePoultrySpecies()" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="p-3 bg-slate-50 rounded-2xl border space-y-2">
                         <p class="font-extrabold text-slate-900" x-text="getPoultryPartLabel('dada')"></p>
                         <div>
@@ -2985,6 +2995,7 @@
                     totalWhole: 20,
                     deductWholeStock: false,
                     batchNo: '',
+                    wholeSkuId: '',
                     dadaSkuId: '',
                     dadaGood: 40,
                     dadaSample: 0,
@@ -4300,12 +4311,42 @@
                     const po = (this.pos || []).find(p => p.id === sj.poId);
                     if (po) {
                         await this.saveDocToCloud('pos', po.id, { ...po, status: 'COMPLETED', sjId: po.sjId || sj.id, updatedAt: new Date().toISOString() });
+                    } else if (sj.poId) {
+                        await this.saveDocToCloud('pos', sj.poId, { id: sj.poId, status: 'COMPLETED', sjId: sj.id, updatedAt: new Date().toISOString() });
                     }
                     this.isSavingReceipt = false;
                     this.showReceiveModal = false;
                     this.showToast(`Penerimaan ${sj.id} dikonfirmasi. Selisih telah disinkronkan ke stok CK.`);
                 },
 
+                openRestockModal() {
+                    this.restockSearchText = '';
+                    this.restockSearchDropdownOpen = false;
+                    this.restockForm = {
+                        itemId: '',
+                        qty: 10,
+                        refNo: 'PROD-' + getLocalDateStr().replace(/-/g, '') + '-' + String(Date.now()).slice(-4)
+                    };
+                    this.showRestockModal = true;
+                },
+                selectRestockItemFromSearch(inv) {
+                    if (!inv) return;
+                    this.restockForm.itemId = inv.id;
+                    this.restockSearchText = inv.name;
+                    this.restockSearchDropdownOpen = false;
+                },
+                async submitRestock() {
+                    const itemId = this.restockForm.itemId || (this.getItemById(this.restockSearchText)?.id || '');
+                    const qty = Number(this.restockForm.qty);
+                    if (!itemId || qty <= 0) {
+                        this.showToast('Pilih produk dan masukkan jumlah layak masuk stok yang valid.');
+                        return;
+                    }
+                    const refNo = (this.restockForm.refNo || '').trim() || ('PROD-' + getLocalDateStr().replace(/-/g, '') + '-' + String(Date.now()).slice(-4));
+                    await this.adjustInventoryStock(itemId, qty, refNo, 'Hasil produksi olahan CK');
+                    this.showRestockModal = false;
+                    this.showToast(`Hasil produksi ${this.getItemName(itemId)} (+${this.formatQty(qty)}) berhasil dicatat ke Firestore.`);
+                },
                 openResolveDiscrepancyModal(sj) {
                     this.resolvingSJ = sj;
                     this.resolveForm = { resolvedBy: 'Admin Central Kitchen', resolutionNotes: sj.resolutionNotes || '' };
@@ -4323,29 +4364,29 @@
                     this.showResolveDiscrepancyModal = false;
                     this.showToast('Penyelesaian selisih Surat Jalan telah disimpan.');
                 },
-
-                openRestockModal() {
-                    this.restockSearchText = '';
-                    this.restockForm = { itemId: '', qty: 10, refNo: 'PROD-' + getLocalDateStr().replace(/-/g, '') + '-' + String(Date.now()).slice(-3) };
-                    this.showRestockModal = true;
+                isWholePoultrySpecies() {
+                    return this.poultrySplitForm.species === 'ayam_boiler_utuh' || this.poultrySplitForm.species === 'ayam_pejantan_utuh';
                 },
-                selectRestockItemFromSearch(inv) {
-                    this.restockForm.itemId = inv.id;
-                    this.restockSearchText = inv.name;
-                    this.restockSearchDropdownOpen = false;
-                },
-                async submitRestock() {
-                    if (!this.restockForm.itemId || Number(this.restockForm.qty) <= 0) {
-                        this.showToast('Pilih produk dan masukkan jumlah produksi yang valid.');
-                        return;
+                getWholePoultryItem(species = null) {
+                    const sp = species || this.poultrySplitForm.species;
+                    if (this.poultrySplitForm.wholeSkuId && !species) {
+                        const selected = this.getItemById(this.poultrySplitForm.wholeSkuId);
+                        if (selected) return selected;
                     }
-                    await this.adjustInventoryStock(this.restockForm.itemId, Number(this.restockForm.qty), this.restockForm.refNo || 'PROD-OLAHAN', 'Hasil produksi olahan CK');
-                    this.showRestockModal = false;
-                    this.showToast('Hasil produksi olahan berhasil disimpan ke stok CK.');
-                },
-
-                getWholePoultryItem() {
-                    return this.uniqueInventory.find(i => (i.sku || i.id) === 'INV-04' || (i.name || '').toLowerCase().includes('ayam utuh')) || null;
+                    const inv = this.uniqueInventory;
+                    if (sp === 'ayam_boiler_utuh') {
+                        return inv.find(i => {
+                            const nm = (i.name || '').toLowerCase();
+                            return (nm.includes('boiler') || nm.includes('broiler')) && nm.includes('utuh');
+                        }) || inv.find(i => (i.sku || i.id) === 'INV-04' || (i.name || '').toLowerCase().includes('ayam utuh')) || null;
+                    }
+                    if (sp === 'ayam_pejantan_utuh') {
+                        return inv.find(i => {
+                            const nm = (i.name || '').toLowerCase();
+                            return nm.includes('pejantan') && nm.includes('utuh');
+                        }) || null;
+                    }
+                    return inv.find(i => (i.sku || i.id) === 'INV-04' || (i.name || '').toLowerCase().includes('ayam utuh')) || null;
                 },
                 get availableRejectSkus() {
                     const list = this.uniqueInventory.filter(i => (i.name || '').toLowerCase().includes('reject'));
@@ -4362,7 +4403,11 @@
                 },
                 onPoultrySpeciesChange() {
                     const sp = this.poultrySplitForm.species;
-                    if (sp === 'ayam_utuh') return;
+                    if (this.isWholePoultrySpecies()) {
+                        const wholeMatch = this.getWholePoultryItem(sp);
+                        this.poultrySplitForm.wholeSkuId = wholeMatch?.id || '';
+                        return;
+                    }
                     const inv = this.uniqueInventory;
                     const speciesAliases = {
                         broiler: ['boiler', 'broiler'],
@@ -4394,10 +4439,14 @@
                 async submitPoultrySplitProduction() {
                     const f = this.poultrySplitForm;
                     const ref = f.batchNo || 'PROD-UNGGAS';
-                    if (f.species === 'ayam_utuh') {
+                    if (this.isWholePoultrySpecies()) {
                         const whole = this.getWholePoultryItem();
-                        if (!whole) { this.showToast('SKU Ayam Utuh (INV-04) belum ditemukan.'); return; }
-                        await this.adjustInventoryStock(whole.id, Number(f.totalWhole) || 0, ref, 'Produksi Ayam Utuh');
+                        if (!whole) {
+                            this.showToast(`Pilih SKU ${f.species === 'ayam_boiler_utuh' ? 'Ayam Boiler Utuh' : 'Ayam Pejantan Utuh'} terlebih dahulu.`);
+                            return;
+                        }
+                        const label = f.species === 'ayam_boiler_utuh' ? 'Produksi Ayam Boiler Utuh' : 'Produksi Ayam Pejantan Utuh';
+                        await this.adjustInventoryStock(whole.id, Number(f.totalWhole) || 0, ref, label);
                     } else {
                         if (f.dadaSkuId && Number(f.dadaGood) > 0) await this.adjustInventoryStock(f.dadaSkuId, Number(f.dadaGood), ref, 'Produksi unggas dada layak');
                         if (f.pahaSkuId && Number(f.pahaGood) > 0) await this.adjustInventoryStock(f.pahaSkuId, Number(f.pahaGood), ref, 'Produksi unggas paha layak');
@@ -4621,6 +4670,8 @@
                             poId: 'PULIHAN-' + sjId,
                             outletId: this.outlets[0]?.id || '',
                             status: 'DELIVERED',
+                            receiverName: 'Pemulihan Audit',
+                            receivedTime: logs[0]?.timestamp || new Date().toISOString(),
                             dispatchTime: logs[0]?.timestamp || new Date().toISOString(),
                             items: logs.map(l => ({ itemId: l.itemId, itemName: l.itemName, unit: l.unit || '', qtyShipped: Math.abs(Number(l.qty) || 0), qtyReceived: Math.abs(Number(l.qty) || 0) }))
                         });
